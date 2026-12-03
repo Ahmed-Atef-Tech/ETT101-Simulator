@@ -298,6 +298,64 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 @keyframes rot { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { #rotate .ph { animation: none; transform: rotate(-90deg); } }
 @media (orientation: portrait) and (max-width: 599px) { html:not(.rotateOK) #rotate { display: flex; } }
+/* the remembrance message (src/ui/remember.js): shown once, above everything */
+#remember { --rmGold: #e9c46a; --rmInk: #f3ece2; --rmMuted: #b9ad9c; --rmCard: #17120e;
+  position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(30, 22, 14, .80), rgba(7, 5, 3, .95));
+  backdrop-filter: blur(7px) grayscale(.5); -webkit-backdrop-filter: blur(7px) grayscale(.5);
+  opacity: 0; animation: rmIn 1.4s ease-out forwards; }
+#remember .card { position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; outline: none;
+  background: var(--rmCard); border: 1px solid rgba(233, 196, 106, .16); border-radius: 18px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(0, 0, 0, .4); display: flex; flex-direction: column; }
+#remember .pic { position: relative; flex: none; aspect-ratio: 1376 / 768; max-height: 44vh; overflow: hidden; background: #0e0b08; }
+#remember .pic img { width: 100%; height: 100%; object-fit: cover; display: block;
+  opacity: 0; transform: scale(1.07); filter: saturate(.55) brightness(.85);
+  animation: rmPic 9s ease-in-out .6s forwards, rmZoom 16s ease-out .6s forwards; }
+#remember .pic::after { content: ''; position: absolute; inset: auto 0 0 0; height: 38%; background: linear-gradient(transparent, var(--rmCard)); pointer-events: none; }
+#remember .txt { padding: 4px clamp(18px, 4vw, 36px) 24px; text-align: center; color: var(--rmInk); font-family: 'RM Naskh', 'RM Amiri', serif; }
+#remember .ln { opacity: 0; transform: translateY(8px); animation: rmLine 2.2s ease-out forwards; }
+#remember .lead { font-size: clamp(17px, 2.2vw, 20.5px); line-height: 2; margin: 0 0 6px; font-weight: 500; animation-delay: 2.2s; }
+#remember .ask { font-size: clamp(17px, 2.2vw, 20.5px); line-height: 2; margin: 0; animation-delay: 4.2s; }
+#remember .ask em { font-style: normal; color: var(--rmGold); font-weight: 600; }
+#remember .hadith { margin: 16px auto 0; max-width: 560px; padding-top: 14px; border-top: 1px solid rgba(233, 196, 106, .22); animation-delay: 6.4s; }
+#remember .hadith .who { display: block; font-family: 'RM Amiri', serif; font-size: 17px; color: var(--rmMuted); margin-bottom: 4px; }
+#remember .hadith q { display: block; quotes: '«' '»'; font-family: 'RM Amiri', serif; font-size: clamp(22px, 3vw, 28px); line-height: 1.75; color: var(--rmGold); font-weight: 700; }
+#remember .hadith .src { display: block; font-size: 13px; color: var(--rmMuted); margin-top: 2px; }
+#remember .en { display: block; direction: ltr; font-family: 'Barlow SC', system-ui, sans-serif; font-size: 13.5px; line-height: 1.55; color: var(--rmMuted); margin-top: 4px; font-weight: 400; }
+#remember .go { margin-top: 18px; animation-delay: 8.6s; }
+#remember button { font-family: 'Plex Arabic', 'Barlow SC', system-ui, sans-serif; font-size: 16px; font-weight: 600; min-height: 44px; padding: 0 34px; border-radius: 999px;
+  border: 1px solid rgba(233, 196, 106, .55); background: transparent; color: var(--rmGold); cursor: pointer; }
+#remember button:hover { background: rgba(233, 196, 106, .12); } #remember button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#remember.out { animation: rmOut .9s ease-in forwards; pointer-events: none; }
+@keyframes rmIn { to { opacity: 1; } } @keyframes rmOut { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@keyframes rmPic { to { opacity: 1; filter: saturate(1) brightness(1); } } @keyframes rmZoom { to { transform: scale(1); } }
+@keyframes rmLine { to { opacity: 1; transform: none; } }
+/* short landscape phones: the picture beside the words */
+@media (max-height: 520px) and (orientation: landscape) {
+  #remember .card { flex-direction: row; width: min(900px, 100%); }
+  #remember .pic { aspect-ratio: auto; width: 46%; max-height: none; }
+  #remember .pic::after { inset: 0 0 0 auto; width: 30%; height: auto; background: linear-gradient(to left, var(--rmCard), transparent); }
+  #remember .txt { flex: 1; padding: 18px 22px; overflow: auto; display: flex; flex-direction: column; justify-content: center; }
+  #remember .lead, #remember .ask { font-size: 15px; line-height: 1.8; } #remember .hadith { margin-top: 12px; padding-top: 10px; } #remember .hadith q { font-size: 18px; }
+  #remember .go { margin-top: 12px; } #remember button { min-height: 42px; }
+}
+/* the smallest landscape phones (iPhone SE on its side) */
+@media (max-height: 380px) and (orientation: landscape) {
+  #remember { padding: 8px; } #remember .card { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #remember .pic { width: 36%; } #remember .txt { padding: 10px 16px; }
+  #remember .lead, #remember .ask { font-size: 14px; line-height: 1.7; } #remember .lead { margin-bottom: 2px; }
+  #remember .hadith { margin-top: 8px; padding-top: 6px; } #remember .hadith .who { font-size: 14px; margin-bottom: 0; } #remember .hadith q { font-size: 17px; line-height: 1.55; }
+  #remember .hadith .src { font-size: 12px; margin-top: 0; } #remember .go { margin-top: 8px; } #remember button { min-height: 40px; }
+}
+/* small upright phones (iPhone SE): tighter, so the button shows without scrolling */
+@media (max-height: 700px) and (orientation: portrait) {
+  #remember { padding: 10px; } #remember .card { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); }
+  #remember .pic { max-height: 30vh; } #remember .txt { padding: 0 14px 14px; }
+  #remember .lead, #remember .ask { font-size: 15.5px; line-height: 1.8; } #remember .lead { margin-bottom: 2px; }
+  #remember .hadith { margin-top: 8px; padding-top: 8px; } #remember .hadith .who { font-size: 15px; margin-bottom: 0; } #remember .hadith q { font-size: 19px; line-height: 1.6; }
+  #remember .go { margin-top: 10px; } #remember button { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { #remember, #remember .pic img, #remember .ln { animation: none; opacity: 1; transform: none; filter: none; } #remember.out { display: none; } }
 /* a phone held upright: the tools do not fit, so the toolbar is one wide button that turns the app sideways */
 #rotBar { display: none; }
 @media (orientation: portrait) and (max-width: 599px) and (pointer: coarse) {

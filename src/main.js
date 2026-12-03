@@ -11,6 +11,7 @@ import { MODULE_INFO, HELP_LINKS, HELP, NOTICE } from './ui/content.js';
 import { SHEETS, SECTIONS } from './ui/sheets.js';
 import SETUPS from 'virtual:setups';
 import { startTour, tourOpen, endTour, tourReframe } from './ui/tour.js';
+import { showRemember, remembered } from './ui/remember.js';
 import { t, tr, trb, bidi, getLang, setLang } from './ui/i18n.js';
 import { initLibrary } from './ui/library.js';
 import { describeSignal, signalKind } from './ui/signals.js';
@@ -690,8 +691,10 @@ function runTour() {
   startTour(() => { try { localStorage.setItem('ett.tour', '1'); } catch (e) { } setView(back); }, { view: tourView });
 }
 $('#btnTour').onclick = runTour;
-{ let seen = false, toured = false; try { seen = localStorage.getItem('ett.notice') === '1'; toured = localStorage.getItem('ett.tour') === '1'; localStorage.setItem('ett.notice', '1'); } catch (e) { toured = true; }
+function firstStart() { let seen = false, toured = false; try { seen = localStorage.getItem('ett.notice') === '1'; toured = localStorage.getItem('ett.tour') === '1'; localStorage.setItem('ett.notice', '1'); } catch (e) { toured = true; }
   if (!seen) { showAbout(); if (!toured) afterModal = runTour; } else if (!toured) setTimeout(runTour, 500); }
+// before all of that, once (also for those who had the program before): the remembrance message
+if (remembered()) firstStart(); else showRemember(getLang(), firstStart);
 requestAnimationFrame(() => { if (tourOpen()) tourReframe(); else setView(viewMode); });
 
 // =============================================== main loop ===============================================

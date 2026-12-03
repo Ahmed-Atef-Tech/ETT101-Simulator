@@ -48,7 +48,8 @@ Reference: the course lab books Electrical Testing (6), ELC414 (Term 1) and Elec
 ## Licences and credits
 
 - **Not affiliated** with Emona Instruments or UNI-T. The product names are used only to say what is simulated; no logos, manual text or book figures are included. The lab sheets give the step and figure numbers of the course books in our own words, so they can be read next to the book.
-- **Fonts:** Barlow Semi Condensed (Copyright 2017 The Barlow Project Authors) and IBM Plex Sans Arabic (Copyright 2019 IBM Corp.), both under the SIL Open Font License 1.1. The licence travels with the app and is in [LICENSES/fonts-OFL.txt](LICENSES/fonts-OFL.txt).
+- **Fonts:** Barlow Semi Condensed (Copyright 2017 The Barlow Project Authors), IBM Plex Sans Arabic (Copyright 2019 IBM Corp.), Noto Naskh Arabic (Copyright 2022 The Noto Project Authors) and Amiri (Copyright 2010-2022 The Amiri Project Authors), all under the SIL Open Font License 1.1. Noto Naskh Arabic and Amiri are cut down to the letters of the first-start message (tools/remember_fonts.py). The licence travels with the app and is in [LICENSES/fonts-OFL.txt](LICENSES/fonts-OFL.txt).
+- **Picture:** the illustration in the first-start remembrance message was supplied by the author of the program.
 - **Desktop app:** built with Electron (MIT licence); its own and Chromium's licence files are installed with the app.
 
 ## For maintainers: releasing an update

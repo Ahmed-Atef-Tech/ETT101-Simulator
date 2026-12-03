@@ -52,7 +52,7 @@ async function run(browser, dev, devName, lang) {
   const shot = async s => { await q.screenshot({ path: file(s) }); shots++; };
   const check = async s => { const r = await q.evaluate(auditPage, s); for (const i of r) issues.push({ dev: tag, ...i }); await shot(s); };
   await q.goto(WEB); await q.waitForFunction(() => window.__app);
-  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.lang', l); localStorage.setItem('ett.fs', '0'); }, lang); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(600);
+  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.lang', l); localStorage.setItem('ett.fs', '0'); }, lang); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(600);
   // first run: the welcome guide
   const portrait = dev.viewport.height > dev.viewport.width;
   if (await q.evaluate(() => !!document.querySelector('.tourCard'))) { await check('0tour'); await q.evaluate(() => { const b = [...document.querySelectorAll(".tourCard button")].find(b => /skip|تخط/i.test(b.textContent)); b && b.click(); }); await q.waitForTimeout(250); }

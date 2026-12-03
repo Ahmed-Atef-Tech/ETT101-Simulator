@@ -10,18 +10,21 @@ const setupsPlugin = { name: 'setups', setup(b) {
   });
 } };
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: process.env.NOMIN ? false : true, format: 'iife', write: false, target: 'chrome100', plugins: [setupsPlugin], loader: { '.md': 'text' }, define: { __APP_VERSION__: JSON.stringify(pkg.version) } });
+const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: process.env.NOMIN ? false : true, format: 'iife', write: false, target: 'chrome100', plugins: [setupsPlugin], loader: { '.md': 'text', '.webp': 'dataurl' }, define: { __APP_VERSION__: JSON.stringify(pkg.version) } });
 const js = r.outputFiles[0].text;
 // embed fonts so the app looks the same offline
 const font = (fam, file, w) => `@font-face{font-family:'${fam}';font-style:normal;font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(file).toString('base64')}) format('woff2');}`;
 const B = 'node_modules/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-', A = 'node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-';
 const fonts = [400, 500, 600, 700].map(w => font('Barlow SC', `${B}${w}-normal.woff2`, w)).join('') + [400, 600].map(w => font('Plex Arabic', `${A}${w}-normal.woff2`, w)).join('');
+// the remembrance message's fonts, cut down to its own letters (tools/remember_fonts.py)
+const RM = 'src/assets/fonts/';
+const rmFonts = [400, 500, 600].map(w => font('RM Naskh', `${RM}naskh-${w}.woff2`, w)).join('') + [400, 700].map(w => font('RM Amiri', `${RM}amiri-${w}.woff2`, w)).join('');
 let html = fs.readFileSync('src/index.html', 'utf8');
 // the fonts' licence (SIL OFL 1.1) must travel with every copy: it goes in the page itself, so the desktop app,
 // the web version and any saved copy all carry it
 const ofl = fs.readFileSync('LICENSES/fonts-OFL.txt', 'utf8').replace(/-{2,}/g, m => '='.repeat(m.length));
 html = html.replace('<head>', () => `<head>\n<!--\n${ofl}\n-->`);
-html = html.replace('/*FONTS*/', () => fonts);
+html = html.replace('/*FONTS*/', () => fonts + rmFonts);
 html = html.replace('<script type="module" src="./main.js"></script>', () => `<script>${js.replace(/<\/script/g, '<\\/script')}</script>`);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/index.html', html);

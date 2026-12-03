@@ -25,7 +25,7 @@ async function open(opts = {}) {
   p.on('dialog', d => { p.dialogs.push(d.message()); (p.dialogAnswer === false ? d.dismiss() : d.accept()).catch(() => { }); });
   if (opts.init) await p.addInitScript(opts.init);
   await p.goto(URL); await p.waitForFunction(() => window.__app && window.__app.sim);
-  if (!opts.keep) { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.tour', '1'); }); await p.reload(); await p.waitForFunction(() => window.__app); }
+  if (!opts.keep) { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); }); await p.reload(); await p.waitForFunction(() => window.__app); }
   else await p.evaluate(() => document.getElementById('modal').classList.remove('open'));
   await p.waitForTimeout(250);
   return p;
@@ -378,7 +378,7 @@ async function phone(p, name, lang = 'en', fsAuto = false) { // fsAuto: let the 
   q.on('pageerror', e => p.errs.push('phone pageerror: ' + e.message));
   q.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_FILE_NOT_FOUND|net::|manifest/i.test(m.text())) p.errs.push('phone console: ' + m.text()); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app);
-  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.lang', l[0]); if (!l[1]) localStorage.setItem('ett.fs', '0'); }, [lang, fsAuto]); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(300);
+  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.lang', l[0]); if (!l[1]) localStorage.setItem('ett.fs', '0'); }, [lang, fsAuto]); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(300);
   q.cdp = await ctx.newCDPSession(q);
   const T = (type, pts) => q.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((t, i) => ({ x: t.x, y: t.y, id: t.id ?? i + 1, radiusX: 4, radiusY: 4 })) });
   q.fingerDrag = async (a, b, steps = 8) => { await T('touchStart', [a]); for (let k = 1; k <= steps; k++) await T('touchMove', [{ x: a.x + (b.x - a.x) * k / steps, y: a.y + (b.y - a.y) * k / steps }]); await T('touchEnd', []); await q.waitForTimeout(80); };
@@ -512,7 +512,7 @@ T('MB06', 'Phone', 'Full screen: on a phone the first tap fills the screen (no a
   // iPhone Safari: no full-screen API for pages
   const dev = { ...devices['iPhone 14 landscape'] }; delete dev.defaultBrowserType;
   const ctx = await browser.newContext(dev); q = await ctx.newPage();
-  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.tour', '1'); });
+  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app);
   eq(await q.evaluate(() => [!document.getElementById('fsRow').hidden, document.getElementById('fsSeg').hidden, !document.getElementById('fsNote').hidden]), [true, true, true], 'iPhone: home-screen note instead of the switch');
   ok(await q.evaluate(() => !document.getElementById('btnFS').hidden), 'iPhone: button shown'); await q.tap('#btnFS'); await q.waitForTimeout(200);
@@ -532,7 +532,7 @@ T('MB07', 'Phone', 'Phone held upright: the toolbar is one wide "Turn the phone 
     ok(await q.evaluate(() => !!document.fullscreenElement), lang + ': tapping it goes full screen'); await q.ctxDone();
   }
   const dev = { ...devices['iPhone 12'] }; delete dev.defaultBrowserType; const ctx = await browser.newContext(dev), q = await ctx.newPage();
-  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.tour', '1'); });
+  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app); await q.tap('#rotFull'); await q.waitForTimeout(200);
   ok(await q.evaluate(() => /sideways/.test(document.getElementById('toast').textContent) && getComputedStyle(document.getElementById('rotate')).display === 'none'), 'iPhone: asks to turn the phone, notice closes');
   await ctx.close();
@@ -550,6 +550,41 @@ T('MB08', 'Phone', 'Narrow landscape phones: the folded lead-colour list opens f
       eq(await q.evaluate(() => [__app.wires.color, document.getElementById('colors').classList.contains('open')]), ['green', false], `${name} ${lang}: green picked, list closed`);
     }
     ok(await q.evaluate(() => [...document.querySelectorAll('#bench text')].some(x => /^Headphones unplugged\. Tap|^السماعة غير موصولة\. اضغط/.test(x.textContent))), `${name} ${lang}: headphone note says Tap`);
+    await q.ctxDone();
+  }
+});
+
+// ================================================================== the remembrance message
+T('RM01', 'Workspace', 'Remembrance message: once, before the notice and the guide (also for those who had the program before), keys blocked, fonts and picture embedded, English lines in English only, fits phones', async p => {
+  const st = q => q.evaluate(() => { const r = document.getElementById('remember'); return { on: !!r, modal: document.getElementById('modal').classList.contains('open'), tour: __app.tour.open(), en: r ? r.querySelectorAll('.en').length : -1 }; });
+  // someone who had the program before (notice and guide seen) still gets it once
+  await p.evaluate(() => localStorage.removeItem('ett.remember')); await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(300);
+  let s = await st(p); ok(s.on && !s.modal && !s.tour, 'shown alone ' + JSON.stringify(s)); eq(s.en, 3, 'English lines in English');
+  ok(await p.evaluate(() => document.querySelector('#remember img').src.startsWith('data:image/webp')), 'picture embedded');
+  await p.evaluate(() => document.fonts.ready);
+  ok(await p.evaluate(() => document.fonts.check('20px "RM Naskh"', 'بينما') && document.fonts.check('700 24px "RM Amiri"', 'واللهُ') && document.fonts.check('20px "RM Amiri"', 'ﷺ')), 'formal fonts loaded');
+  const n0 = await app(p, () => __app.sim.leads.length);
+  await p.keyboard.press('Control+z'); await p.keyboard.press('1'); ok((await st(p)).on, 'other keys do nothing'); eq(await app(p, () => __app.sim.leads.length), n0, 'kit untouched');
+  ok(await p.evaluate(() => { const b = document.getElementById('rmOK').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return e && e.id === 'rmOK'; }), 'button on top of everything');
+  await p.waitForTimeout(9500); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'RM01_desk.png') });
+  await p.click('#rmOK'); await p.waitForTimeout(1100);
+  s = await st(p); ok(!s.on, 'closed'); eq(await p.evaluate(() => localStorage.getItem('ett.remember')), '1', 'remembered');
+  await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(400); ok(!(await st(p)).on, 'not shown again');
+  // a brand new user: the message, then the notice, then the guide; Esc closes it
+  await p.evaluate(() => { localStorage.clear(); }); await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(300);
+  s = await st(p); ok(s.on && !s.modal && !s.tour, 'first of all on a new start');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(1300); s = await st(p); ok(!s.on && s.modal && !s.tour, 'then the notice ' + JSON.stringify(s));
+  await p.click('#modalClose'); await p.waitForTimeout(600); ok(await app(p, () => __app.tour.open()), 'then the guide'); await p.click('#tour .tourSkip');
+  // phones, both languages, reduced motion so it is fully shown at once
+  for (const [name, lang] of [['iPhone SE', 'ar'], ['iPhone SE landscape', 'ar'], ['Pixel 7 landscape', 'en'], ['iPad Mini', 'ar']]) {
+    const q = await phone(p, name, lang); await q.emulateMedia({ reducedMotion: 'reduce' });
+    await q.evaluate(() => localStorage.removeItem('ett.remember')); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(400);
+    const r = await q.evaluate(() => { const c = document.querySelector('#remember .card'), b = document.getElementById('rmOK').getBoundingClientRect(), k = c.getBoundingClientRect();
+      const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return { card: k.left >= 0 && k.top >= 0 && k.right <= innerWidth + 0.5 && k.bottom <= innerHeight + 0.5, btn: b.bottom <= innerHeight && b.top >= 0, top: top && top.id, en: document.querySelectorAll('#remember .en').length, scroll: c.scrollHeight - c.clientHeight }; });
+    ok(r.card && r.btn && r.top === 'rmOK', `${name} ${lang}: card and button on screen ` + JSON.stringify(r)); eq(r.en, lang === 'ar' ? 0 : 3, `${name} ${lang}: English lines`);
+    if (process.env.SHOTS) await q.screenshot({ path: path.join(process.env.SHOTS, `RM01_${name.replace(/ /g, '_')}_${lang}.png`) });
+    await q.tap('#rmOK'); await q.waitForTimeout(200); ok(!(await q.evaluate(() => !!document.getElementById('remember'))), `${name}: tap closes it`);
     await q.ctxDone();
   }
 });
