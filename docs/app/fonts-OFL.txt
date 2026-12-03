@@ -6,7 +6,13 @@ Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 IBM Plex Sans Arabic
 Copyright 2019 IBM Corp. All rights reserved.
 
-Both fonts are the files distributed by the Fontsource project (@fontsource on npm), embedded as they are. They are licensed under the SIL Open Font License, Version 1.1:
+Noto Naskh Arabic
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+
+Amiri
+Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
+
+All four are the files distributed by the Fontsource project (@fontsource on npm). Barlow Semi Condensed and IBM Plex Sans Arabic are embedded as they are. Noto Naskh Arabic and Amiri (used only by the short remembrance message shown on first start) are cut down to the letters of that message; neither font declares a Reserved Font Name. All four are licensed under the SIL Open Font License, Version 1.1:
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
