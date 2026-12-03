@@ -23,6 +23,20 @@ const EN = {
   alt: 'Children and families sitting among the ruins of buildings, with a small green sprout growing in front of them',
 };
 
+// --rmK zooms the words and the button (1 → 0.62), --rmP shortens the picture (1 → 0.35)
+function fit(el) {
+  const card = el.querySelector('.card'), txt = el.querySelector('.txt');
+  el.classList.add('rmMeasure'); // measure the lines where they end up, not mid-way through their entrance
+  const over = () => card.scrollHeight > card.clientHeight + 1 || txt.scrollHeight > txt.clientHeight + 1;
+  let k = 1, p = 1; const set = () => { el.style.setProperty('--rmK', k.toFixed(2)); el.style.setProperty('--rmP', p.toFixed(2)); };
+  set();
+  for (let i = 0; i < 40 && over(); i++) {
+    if (k > 0.88) k -= 0.04; else if (p > 0.6) p -= 0.1; else if (k > 0.72) k -= 0.04; else if (p > 0.35) p -= 0.05; else if (k > 0.62) k -= 0.03; else break;
+    set();
+  }
+  el.classList.remove('rmMeasure');
+}
+
 export function remembered() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return true; } }
 
 // done() runs once the message has faded away
@@ -40,11 +54,17 @@ export function showRemember(lang, done) {
     </div></div>`;
   document.body.appendChild(el);
   const btn = el.querySelector('#rmOK');
+  // always fit the screen, button included, with no scrolling: shrink the words a little, then the picture, until it fits
+  let raf = 0;
+  const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => fit(el)); };
+  fit(el); if (document.fonts) document.fonts.ready.then(refit);
+  addEventListener('resize', refit); if (window.visualViewport) visualViewport.addEventListener('resize', refit);
   let closed = false;
   const close = () => {
     if (closed) return; closed = true;
     try { localStorage.setItem(KEY, '1'); } catch (e) { }
     removeEventListener('keydown', onKey, true);
+    removeEventListener('resize', refit); if (window.visualViewport) visualViewport.removeEventListener('resize', refit);
     el.classList.add('out');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => { el.remove(); done && done(); }, reduce ? 0 : 900);

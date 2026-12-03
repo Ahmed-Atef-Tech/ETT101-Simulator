@@ -587,6 +587,17 @@ T('RM01', 'Workspace', 'Remembrance message: once, before the notice and the gui
     await q.tap('#rmOK'); await q.waitForTimeout(200); ok(!(await q.evaluate(() => !!document.getElementById('remember'))), `${name}: tap closes it`);
     await q.ctxDone();
   }
+  // real phone screens with the browser's own bars taking space: it shrinks itself so the button is always on screen, no scrolling
+  const fits = q => q.evaluate(() => { const c = document.querySelector('#remember .card'), t = document.querySelector('#remember .txt'), b = document.getElementById('rmOK').getBoundingClientRect();
+    return { cs: c.scrollHeight - c.clientHeight, ts: t.scrollHeight - t.clientHeight, btn: b.bottom <= innerHeight && b.top >= 0, bh: Math.round(b.height) }; });
+  for (const [w, h, lang, motion] of [[320, 450, 'en'], [360, 560, 'en'], [375, 553, 'ar'], [412, 720, 'en'], [430, 740, 'en'], [667, 300, 'en'], [740, 300, 'ar'], [360, 560, 'en', true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, reducedMotion: motion ? 'no-preference' : 'reduce' }), q = await ctx.newPage();
+    await q.goto(WEB); await q.waitForFunction(() => window.__app);
+    await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.lang', l); localStorage.setItem('ett.fs', '0'); }, lang); await q.reload(); await q.waitForFunction(() => window.__app);
+    await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(motion ? 10500 : 300);
+    const r = await fits(q); ok(r.cs <= 1 && r.ts <= 1 && r.btn && r.bh >= 40, `${w}x${h} ${lang}${motion ? ' animated' : ''}: fits with the button on screen ` + JSON.stringify(r));
+    await ctx.close();
+  }
 });
 
 // ================================================================== new tools: undo, check wiring, share link, signal names

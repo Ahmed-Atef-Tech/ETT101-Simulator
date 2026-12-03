@@ -307,12 +307,13 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 #remember .card { position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; outline: none;
   background: var(--rmCard); border: 1px solid rgba(233, 196, 106, .16); border-radius: 18px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(0, 0, 0, .4); display: flex; flex-direction: column; }
-#remember .pic { position: relative; flex: none; aspect-ratio: 1376 / 768; max-height: 44vh; overflow: hidden; background: #0e0b08; }
+#remember .pic { position: relative; flex: none; aspect-ratio: 1376 / 768; max-height: calc(44vh * var(--rmP, 1)); max-height: calc(44dvh * var(--rmP, 1)); overflow: hidden; background: #0e0b08; }
 #remember .pic img { width: 100%; height: 100%; object-fit: cover; display: block;
   opacity: 0; transform: scale(1.07); filter: saturate(.55) brightness(.85);
   animation: rmPic 9s ease-in-out .6s forwards, rmZoom 16s ease-out .6s forwards; }
 #remember .pic::after { content: ''; position: absolute; inset: auto 0 0 0; height: 38%; background: linear-gradient(transparent, var(--rmCard)); pointer-events: none; }
-#remember .txt { padding: 4px clamp(18px, 4vw, 36px) 24px; text-align: center; color: var(--rmInk); font-family: 'RM Naskh', 'RM Amiri', serif; }
+#remember .txt { padding: 4px clamp(18px, 4vw, 36px) 24px; text-align: center; color: var(--rmInk); font-family: 'RM Naskh', 'RM Amiri', serif; zoom: var(--rmK, 1); }
+#remember.rmMeasure .ln { transform: none !important; }
 #remember .ln { opacity: 0; transform: translateY(8px); animation: rmLine 2.2s ease-out forwards; }
 #remember .lead { font-size: clamp(17px, 2.2vw, 20.5px); line-height: 2; margin: 0 0 6px; font-weight: 500; animation-delay: 2.2s; }
 #remember .ask { font-size: clamp(17px, 2.2vw, 20.5px); line-height: 2; margin: 0; animation-delay: 4.2s; }
@@ -323,6 +324,7 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 #remember .hadith .src { display: block; font-size: 13px; color: var(--rmMuted); margin-top: 2px; }
 #remember .en { display: block; direction: ltr; font-family: 'Barlow SC', system-ui, sans-serif; font-size: 13.5px; line-height: 1.55; color: var(--rmMuted); margin-top: 4px; font-weight: 400; }
 #remember .go { margin-top: 18px; animation-delay: 8.6s; }
+#remember .go button { min-height: max(44px, calc(40px / var(--rmK, 1))); } /* stays easy to tap when the words are zoomed down */
 #remember button { font-family: 'Plex Arabic', 'Barlow SC', system-ui, sans-serif; font-size: 16px; font-weight: 600; min-height: 44px; padding: 0 34px; border-radius: 999px;
   border: 1px solid rgba(233, 196, 106, .55); background: transparent; color: var(--rmGold); cursor: pointer; }
 #remember button:hover { background: rgba(233, 196, 106, .12); } #remember button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -333,7 +335,7 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 /* short landscape phones: the picture beside the words */
 @media (max-height: 520px) and (orientation: landscape) {
   #remember .card { flex-direction: row; width: min(900px, 100%); }
-  #remember .pic { aspect-ratio: auto; width: 46%; max-height: none; }
+  #remember .pic { aspect-ratio: auto; width: calc(46% * (0.5 + var(--rmP, 1) / 2)); max-height: none; }
   #remember .pic::after { inset: 0 0 0 auto; width: 30%; height: auto; background: linear-gradient(to left, var(--rmCard), transparent); }
   #remember .txt { flex: 1; padding: 18px 22px; overflow: auto; display: flex; flex-direction: column; justify-content: center; }
   #remember .lead, #remember .ask { font-size: 15px; line-height: 1.8; } #remember .hadith { margin-top: 12px; padding-top: 10px; } #remember .hadith q { font-size: 18px; }
@@ -342,7 +344,7 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 /* the smallest landscape phones (iPhone SE on its side) */
 @media (max-height: 380px) and (orientation: landscape) {
   #remember { padding: 8px; } #remember .card { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
-  #remember .pic { width: 36%; } #remember .txt { padding: 10px 16px; }
+  #remember .pic { width: calc(36% * (0.5 + var(--rmP, 1) / 2)); } #remember .txt { padding: 10px 16px; }
   #remember .lead, #remember .ask { font-size: 14px; line-height: 1.7; } #remember .lead { margin-bottom: 2px; }
   #remember .hadith { margin-top: 8px; padding-top: 6px; } #remember .hadith .who { font-size: 14px; margin-bottom: 0; } #remember .hadith q { font-size: 17px; line-height: 1.55; }
   #remember .hadith .src { font-size: 12px; margin-top: 0; } #remember .go { margin-top: 8px; } #remember button { min-height: 40px; }
@@ -350,7 +352,7 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 /* small upright phones (iPhone SE): tighter, so the button shows without scrolling */
 @media (max-height: 700px) and (orientation: portrait) {
   #remember { padding: 10px; } #remember .card { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); }
-  #remember .pic { max-height: 30vh; } #remember .txt { padding: 0 14px 14px; }
+  #remember .pic { max-height: calc(30vh * var(--rmP, 1)); max-height: calc(30dvh * var(--rmP, 1)); } #remember .txt { padding: 0 14px 14px; }
   #remember .lead, #remember .ask { font-size: 15.5px; line-height: 1.8; } #remember .lead { margin-bottom: 2px; }
   #remember .hadith { margin-top: 8px; padding-top: 8px; } #remember .hadith .who { font-size: 15px; margin-bottom: 0; } #remember .hadith q { font-size: 19px; line-height: 1.6; }
   #remember .go { margin-top: 10px; } #remember button { min-height: 42px; }
