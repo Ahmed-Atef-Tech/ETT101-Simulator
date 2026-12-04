@@ -41,7 +41,7 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       skip: ${{ steps.v.outputs.skip }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - id: v
         name: Work out the version
         env:
@@ -85,13 +85,13 @@ jobs:
             target: --mac
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
       - name: Cache the Electron and electron-builder downloads
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/AppData/Local/electron/Cache
@@ -123,13 +123,29 @@ jobs:
             echo "::warning::Build attempt $i failed; retrying in 30 s"; sleep 30
           done
           exit 1
+      - name: Check the built app (security fuses set; the Mac app's signature intact)
+        # if this fails the release stays a hidden draft: the publish job below needs this one
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            APP="$(find release -maxdepth 2 -name '*.app' | grep -i universal | head -1)"; [ -n "$APP" ] || APP="$(find release -maxdepth 2 -name '*.app' | head -1)"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+          else
+            APP="$(find release/win-unpacked -maxdepth 1 -name '*.exe' | head -1)"
+          fi
+          echo "Checking $APP"
+          npx @electron/fuses read --app "$APP" | tee "$RUNNER_TEMP/fuses.txt"
+          grep -q "RunAsNode is Disabled" "$RUNNER_TEMP/fuses.txt"
+          grep -q "EnableNodeOptionsEnvironmentVariable is Disabled" "$RUNNER_TEMP/fuses.txt"
+          grep -q "EnableNodeCliInspectArguments is Disabled" "$RUNNER_TEMP/fuses.txt"
+          grep -q "OnlyLoadAppFromAsar is Enabled" "$RUNNER_TEMP/fuses.txt"
 
   publish:
     needs: [prepare, build]
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Attach the experiment setup files and the model reference
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -141,7 +157,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "${{ needs.prepare.outputs.tag }}" --repo "${{ github.repository }}" --draft=false --latest
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm

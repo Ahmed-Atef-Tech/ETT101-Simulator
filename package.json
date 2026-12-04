@@ -1,7 +1,7 @@
 {
   "name": "ett101-simulator",
   "productName": "Telecoms-Trainer 101 Simulator",
-  "version": "0.50.3",
+  "version": "0.51.0",
   "description": "Interactive simulator of the Emona ETT-101 telecoms trainer kit with a UTD2000-style oscilloscope",
   "author": "Ahmed Atef",
   "license": "UNLICENSED",
@@ -24,16 +24,16 @@
     "test:monkey": "node build.mjs && node tests/e2e/suite.cjs --only=MK --monkey=3000"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@fontsource/amiri": "^5.3.0",
     "@fontsource/barlow-semi-condensed": "^5.3.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
     "@fontsource/noto-naskh-arabic": "^5.3.0",
-    "electron": "33.4.11",
-    "electron-builder": "^25.1.8",
-    "esbuild": "^0.24.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "marked": "15.0.12",
     "resedit": "^2.0.3"
   },
@@ -111,6 +111,13 @@
     },
     "dmg": {
       "artifactName": "ETT101-Simulator-${version}-mac.dmg"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
     }
   }
 }

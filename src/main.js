@@ -277,7 +277,7 @@ window.addEventListener('pointerdown', e => {
 // =============================================== modal ===============================================
 // returns false when the page may not open windows (a sandboxed preview, a popup blocker)
 function openLink(url) {
-  if (!url) return false;
+  if (!url || !/^https:\/\//i.test(String(url))) return false; // only web pages leave the program
   if (window.ett && window.ett.openExternal) { window.ett.openExternal(url); return true; }
   let w = null; try { w = window.open(url, '_blank'); } catch (e) { }
   if (w) { try { w.opener = null; } catch (e) { } return true; }
@@ -493,27 +493,41 @@ function snapshot() {
   const pb = {}, pc = {}; for (const k of ['CH1', 'CH2', 'EXT']) { if (wires.probeBend[k] && sim.probes[k]) pb[k] = wires.probeBend[k]; if (wires.probeColor[k] && wires.probeColor[k] !== 'black' && sim.probes[k]) pc[k] = wires.probeColor[k]; }
   return { v: 2, leads: sim.leads.map(({ a, b, color, bend }) => (bend ? { a, b, color, bend } : { a, b, color })), probes: { CH1: sim.probes.CH1, CH2: sim.probes.CH2, EXT: sim.probes.EXT }, probeBend: pb, probeColor: pc, mods, scope: { ...scope.st, ref: { ...scope.st.ref, data: null, on: false } }, headphones: sim.headphones }; // the stored reference wave is not saved
 }
+// own properties only: "__proto__", "constructor" and the like are never sockets, colours or settings
+const own = (o, k) => typeof k === 'string' && o != null && Object.prototype.hasOwnProperty.call(o, k);
+// the values each text setting of the scope can take, as its menus offer them (src/ui/scope.js menuDef)
+const SCOPE_CHOICES = Object.entries({
+  'ch.CH1.cpl': ['DC', 'AC', 'GND'], 'ch.CH2.cpl': ['DC', 'AC', 'GND'], sel: ['CH1', 'CH2', 'MATH'],
+  'trig.src': ['CH1', 'CH2', 'EXT', 'EXT5', 'LINE'], 'trig.slope': ['R', 'F', 'RF'], 'trig.mode': ['AUTO', 'NORMAL', 'SINGLE'], 'trig.cpl': ['DC', 'AC', 'HF', 'LF'],
+  acq: ['Sample', 'Peak', 'Average'], samp: ['Real Time', 'Equ-Time'], 'disp.type': ['Vectors', 'Dots'], 'disp.fmt': ['YT', 'XY'], 'disp.grid': ['Dots', 'Lines', 'Off'],
+  'math.kind': ['FFT', 'Math'], 'math.op': ['+', '-', '*', '/'], 'math.fftSrc': ['CH1', 'CH2'], 'math.win': ['Hanning', 'Hamming', 'Blackman', 'Rectangle'], 'math.unit': ['Vrms', 'dBVrms'],
+  'meas.all': ['OFF', 'CH1', 'CH2'], 'cur.type': ['Off', 'Voltage', 'Time', 'Track'], 'cur.src': ['CH1', 'CH2'], 'cur.act': ['A', 'B', 'AB'], 'ref.ch': ['CH1', 'CH2'],
+  menu: [null, 'CH1', 'CH2', 'MATH', 'TMENU', 'HMENU', 'MEASURE', 'CURSOR', 'ACQUIRE', 'DISPLAY', 'STORAGE', 'UTILITY'],
+});
 function restore(s, kitOnly = false) {
   const okPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
-  sim.leads = []; for (const l of s.leads || []) if (SOCKETS[l.a] && SOCKETS[l.b]) { const n = { id: 'L' + Math.random().toString(36).slice(2, 9), a: l.a, b: l.b, color: LEAD_COLORS[l.color] ? l.color : 'red' }; if (okPt(l.bend)) n.bend = l.bend; sim.leads.push(n); }
-  wires.probeBend = {}; wires.probeColor = {}; for (const k of ['CH1', 'CH2', 'EXT']) { const p = (s.probeBend || {})[k]; if (okPt(p)) wires.probeBend[k] = p; const c = (s.probeColor || {})[k]; if (typeof c === 'string' && LEAD_COLORS.hasOwnProperty(c)) wires.probeColor[k] = c; }
-  for (const k of ['CH1', 'CH2', 'EXT']) { const v = (s.probes || {})[k]; sim.probes[k] = v && SOCKETS[v] ? v : null; }
+  sim.leads = []; for (const l of s.leads || []) if (l && own(SOCKETS, l.a) && own(SOCKETS, l.b)) { const n = { id: 'L' + Math.random().toString(36).slice(2, 9), a: l.a, b: l.b, color: own(LEAD_COLORS, l.color) ? l.color : 'red' }; if (okPt(l.bend)) n.bend = l.bend; sim.leads.push(n); }
+  wires.probeBend = {}; wires.probeColor = {}; for (const k of ['CH1', 'CH2', 'EXT']) { const p = (s.probeBend || {})[k]; if (okPt(p)) wires.probeBend[k] = p; const c = (s.probeColor || {})[k]; if (own(LEAD_COLORS, c)) wires.probeColor[k] = c; }
+  for (const k of ['CH1', 'CH2', 'EXT']) { const v = (s.probes || {})[k]; sim.probes[k] = own(SOCKETS, v) ? v : null; }
   if (!kitOnly) sim.resetState(); for (const id in MOD_DEFAULT) for (const p in MOD_DEFAULT[id]) sim.mods[id].set(p, MOD_DEFAULT[id][p]);
   if (!kitOnly) { const d = JSON.parse(SCOPE_DEFAULT); for (const k in d) scope.st[k] = d[k]; }
   // knobs and switches are 0..1; a file can only set parameters the module really has
-  for (const id in s.mods || {}) if (sim.mods[id]) for (const p in s.mods[id]) { const v = +s.mods[id][p]; if (p in sim.mods[id].p && Number.isFinite(v)) sim.mods[id].set(p, Math.max(0, Math.min(1, v))); }
+  for (const id in s.mods || {}) if (own(sim.mods, id) && s.mods[id] && typeof s.mods[id] === 'object') for (const p in s.mods[id]) { const v = +s.mods[id][p]; if (own(sim.mods[id].p, p) && Number.isFinite(v)) sim.mods[id].set(p, Math.max(0, Math.min(1, v))); }
   // v1 files: the V/div list started at 2 mV; v2 adds 1 mV/div in front (UTD2000: 1 mV .. 20 V/div)
   if (kitOnly) s = { ...s, scope: null };
   if (s.scope && !(s.v >= 2)) { s = JSON.parse(JSON.stringify(s)); for (const k of ['CH1', 'CH2']) if (s.scope.ch && s.scope.ch[k] && typeof s.scope.ch[k].vd === 'number') s.scope.ch[k].vd += 1; }
   if (s.scope && s.scope.math) delete s.scope.math.fz;
   if (s.scope && typeof s.scope === 'object') {
     // take only known settings of the right type, then keep every list index inside its list
-    const merge = (dst, src) => { for (const k in src) { if (!(k in dst)) continue; const a = dst[k], v = src[k];
+    const merge = (dst, src) => { for (const k in src) { if (!own(dst, k)) continue; const a = dst[k], v = src[k];
       if (a && typeof a === 'object' && !Array.isArray(a) && !(a instanceof Float32Array)) { if (v && typeof v === 'object') merge(a, v); }
       else if (a === null || typeof a === typeof v) { if (typeof v !== 'number' || Number.isFinite(v)) dst[k] = v; } } };
     s.scope.meas = migrateMeas(s.scope.meas); // older files list measurements by their old names
     if (!('tdVer' in s.scope)) { for (const k of ['td', 'ztd']) if (typeof s.scope[k] === 'number') s.scope[k] += TD_OLD; } // time/div list grew at the fast end
     const d = scope.st; merge(d, s.scope); fixMeas(d.meas);
+    // every text setting may only hold one of the values its menu offers (a crafted link could otherwise stop the scope)
+    const def = JSON.parse(SCOPE_DEFAULT);
+    for (const [path, ok] of SCOPE_CHOICES) { const ks = path.split('.'), last = ks.pop(); let o = d, od = def; for (const k of ks) { o = o && o[k]; od = od && od[k]; } if (o && !ok.includes(o[last])) o[last] = od ? od[last] : ok[0]; }
     if (!['R', 'F', 'RF'].includes(d.trig.slope)) d.trig.slope = 'R'; d.hold = Math.max(100e-9, Math.min(1.5, d.hold)); d.disp.bright = Math.max(1, Math.min(100, Math.round(d.disp.bright))); d.upage = 0;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
     for (const c of ['CH1', 'CH2']) { const ch = d.ch[c]; ch.vd = clamp(ch.vd, 0, VDIV.length - 1); ch.pos = Math.max(-10, Math.min(10, ch.pos)); ch.fine = Math.max(0.4, Math.min(2.5, ch.fine)); ch.probe = clamp(ch.probe, 0, 3); }
@@ -738,10 +752,20 @@ async function shareCode() {
   if (typeof CompressionStream === 'function') { try { return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { } }
   return 'j' + b64u(raw);
 }
+// a real setup is a few KB; anything far bigger is a broken or hostile link (it could freeze or crash the page)
+const SHARE_MAX_CODE = 200000, SHARE_MAX_JSON = 1 << 20, SHARE_MAX_LEADS = 400;
+async function inflateCapped(bytes) {
+  const rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > SHARE_MAX_JSON) { rd.cancel().catch(() => { }); throw new Error('too big'); } parts.push(value); }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
 async function decodeShare(code) {
+  if (typeof code !== 'string' || code.length > SHARE_MAX_CODE) throw new Error('too big');
   let u = unb64u(code.slice(1));
-  if (code[0] === 'z') u = await pipe(u, new DecompressionStream('deflate-raw')); else if (code[0] !== 'j') throw new Error('bad');
-  const o = JSON.parse(new TextDecoder().decode(u)); if (!Array.isArray(o.l)) throw new Error('bad');
+  if (code[0] === 'z') u = await inflateCapped(u); else if (code[0] !== 'j' || u.length > SHARE_MAX_JSON) throw new Error('bad');
+  const o = JSON.parse(new TextDecoder().decode(u)); if (!o || typeof o !== 'object' || !Array.isArray(o.l) || o.l.length > SHARE_MAX_LEADS) throw new Error('bad');
+  for (const k of ['p', 'm', 's', 'pb', 'pc']) if (o[k] != null && (typeof o[k] !== 'object' || Array.isArray(o[k]))) throw new Error('bad');
+  if (!o.l.every(x => Array.isArray(x))) throw new Error('bad');
   return { v: o.v || 2, leads: o.l.map(([a, b, color, bend]) => (bend ? { a, b, color, bend } : { a, b, color })), probes: o.p || {}, mods: o.m || {}, scope: o.s || {}, headphones: !!o.h, probeBend: o.pb || {}, probeColor: o.pc || {} };
 }
 async function shareSetup() {
@@ -753,10 +777,11 @@ async function shareSetup() {
 }
 // a link from the share button, opened here (on load, when the address changes, or pasted in Settings)
 async function openShared(code, fromPaste) {
-  try { const s = await decodeShare(code);
-    if ((sim.leads.length || sim.probes.CH1 || sim.probes.CH2) && !confirm(t('sharedReplace'))) return false;
-    restore(s); toast(t('sharedOpened')); return true;
-  } catch (e) { toast(t('sharedBad'), 4000); return false; }
+  let s; try { s = await decodeShare(code); } catch (e) { toast(t('sharedBad'), 4000); return false; }
+  if ((sim.leads.length || sim.probes.CH1 || sim.probes.CH2) && !confirm(t('sharedReplace'))) return false;
+  const before = snapshot();
+  try { restore(s); toast(t('sharedOpened')); return true; }
+  catch (e) { try { restore(before); } catch (e2) { } toast(t('sharedBad'), 4000); return false; } // nothing half-loaded
 }
 function codeFrom(text) { const m = String(text).match(/#s=([A-Za-z0-9_-]+)/); return m ? m[1] : null; }
 async function openFromAddress() { const c = codeFrom(location.hash); if (!c) return; history.replaceState(null, '', location.pathname + location.search); await openShared(c); }

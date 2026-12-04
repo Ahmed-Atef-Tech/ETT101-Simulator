@@ -1,4 +1,6 @@
-- **Dark-mode extensions no longer recolour the program:** with Dark Reader, Night Eye or other dark-mode browser extensions, or Chrome's automatic dark theme, the kit, the scope and the leads keep their real colours and every label stays readable.
-- **إضافات الوضع الداكن لم تعد تغيّر ألوان البرنامج:** مع Dark Reader أو Night Eye أو غيرهما من إضافات الوضع الداكن، أو الوضع الداكن التلقائي في Chrome، تبقى ألوان الكيت والسكوب والأسلاك كما هي وتظل كل الكتابات مقروءة.
-- **Ctrl+Z / Ctrl+Y with the Arabic keyboard:** undo and redo (and Ctrl+Shift+Z, Cmd+Z on Mac) now work whatever the keyboard language; the view keys 1, 2, 3 and F too. Esc also closes the update and rating windows.
-- **Ctrl+Z / Ctrl+Y مع لوحة المفاتيح العربية:** التراجع والإعادة (و Ctrl+Shift+Z، و Cmd+Z في ماك) يعملان الآن مهما كانت لغة لوحة المفاتيح، وكذلك مفاتيح العرض 1 و2 و3 و F. ويغلق Esc أيضاً نافذتي التحديث والتقييم.
+- **Security update.** The desktop program now runs on Electron 45 (Chromium security fixes up to date) and is locked down: its page is sandboxed, cannot leave the program's own page, cannot read other files on the computer, open other windows or use the camera, and links leave it only as `https://`. Electron fuses stop it from being used to run other code.
+- Shared links and setup files are checked more strictly: a malformed or hostile link can no longer stop the scope or freeze the page, and nothing half-loads.
+- The Mac version now needs macOS 12 (Monterey) or newer.
+- **تحديث أمني.** يعمل برنامج الكمبيوتر الآن على Electron 45 (بآخر إصلاحات Chromium الأمنية) وأصبح محمياً أكثر: صفحته معزولة، ولا تستطيع مغادرة صفحة البرنامج، ولا قراءة ملفات أخرى على الكمبيوتر، ولا فتح نوافذ أخرى أو استخدام الكاميرا، ولا تخرج منه إلا روابط `https://`. كما أُغلقت إمكانية استخدامه لتشغيل أكواد أخرى.
+- تُفحص الروابط المشتركة وملفات التوصيلات بدقة أكبر: لم يعد رابط تالف أو خبيث يستطيع إيقاف السكوب أو تجميد الصفحة، ولا يُحمَّل أي شيء نصف تحميل.
+- نسخة ماك تحتاج الآن macOS 12 (Monterey) أو أحدث.

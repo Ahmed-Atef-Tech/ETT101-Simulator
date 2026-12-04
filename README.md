@@ -15,7 +15,7 @@ An interactive simulator of the **Emona ETT-101 (Telecoms-Trainer 101)** kit and
 | Device | File |
 |---|---|
 | Windows 10 / 11 | `ETT101-Simulator-Setup-x.y.z.exe` |
-| Mac | `ETT101-Simulator-x.y.z-mac.dmg` |
+| Mac (macOS 12 Monterey or newer) | `ETT101-Simulator-x.y.z-mac.dmg` |
 | Experiment files (OPEN SETUP) | `ETT101-Experiments-Setups.zip` |
 | Model and equations reference | `ETT101-Model-Reference.md` |
 
@@ -44,6 +44,15 @@ Experiment files: unzip the file, then in the app press **OPEN SETUP** and choos
 Reference: the course lab books Electrical Testing (6), ELC414 (Term 1) and Electrical Testing (7), ELC424 (Term 2) are adapted from Barry Duncan, *Experiments in Modern Analog and Digital Telecommunications* (Emona Telecoms-Trainer 101 Lab Manual, Volume 1) and *Further Experiments in Modern Analog and Digital Telecommunications* (Volume 2), Emona Instruments Pty Ltd. Term 1 Exp 1–7 = Emona Vol. 1 Exp 4–10; Term 2 = Emona Vol. 1 Exp 11–13 and 15–19, and Vol. 2 Exp 6, 8, 9, 16 and 17.
 
 ---
+
+## Security
+
+- **Desktop program:** Electron 45 (a supported version, with current Chromium security fixes). The page runs sandboxed, without Node.js, and can only use five functions of the program. Its window never leaves the program's own page; it cannot read other files on the disk, open other windows or frames, or use the camera (the microphone is used for the audio input). Links leave the program only as `https://`, to your web browser. Electron fuses are set so the program cannot be used to run other code (`RunAsNode`, `NODE_OPTIONS` and the inspector are off; the app loads only from its own archive).
+- **Updates:** downloaded from this repository's GitHub Releases over HTTPS and checked against the SHA-512 in `latest.yml` before installing. The builds are not code-signed, so they are only as safe as this GitHub account: keep two-factor authentication on.
+- **Shared links and setup files:** only known sockets, colours and settings are taken from them; every other value is dropped, and oversized or malformed links are refused.
+- **Web version:** a Content-Security-Policy allows only this site, GitHub's API (update check) and Google Forms (ratings); no frames or plugins. The offline copy (service worker) only stores this site's own files.
+- **Data sent:** nothing is sent unless you press a button: *Check for updates* asks GitHub for the latest version; *Send the rating* sends the stars, your comment, the version, the device type, the language and the number of uses to a Google Form, without your name or email; *Report a bug* and *Ask* open WhatsApp with the text shown.
+- Security checks: `node tests/e2e/suite.cjs --only=SC01` (hostile shared links) and `xvfb-run -a node tests/e2e/electron_security.cjs` (the desktop program).
 
 ## Licences and credits
 

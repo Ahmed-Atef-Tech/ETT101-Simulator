@@ -595,6 +595,35 @@ T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and
   await ctx.close();
 });
 
+T('SC01', 'Security', 'Hostile shared links: HTML/JS in every field, __proto__/constructor keys, bad scope settings, too many leads, a decompression bomb, junk and deep nesting are refused or cleaned; nothing runs, nothing is polluted, nothing half-loads, the scope keeps working', async p => {
+  const zlib = require('zlib'), b64u = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const X = '"><img src=x onerror="window.__pwn=1"><svg onload="window.__pwn=2">';
+  const evil = JSON.stringify({ v: 2, l: [[X, 'adder.A', X], ['master.SINE2', 'adder.A', X, ['1e999', {}]], ['__proto__', 'constructor', 'red'], ['constructor', 'toString', 'constructor']], p: { CH1: X, CH2: 'constructor', EXT: 'master.SINE2' },
+    m: { adder: { G: '0.5', constructor: { prototype: { polluted: 1 } } }, constructor: { prototype: { isAdmin: 1 } } },
+    s: { trig: { src: X, slope: X, mode: X }, ch: { CH1: { cpl: X, vd: 'x' } }, menu: X, sel: X, math: { op: X, win: X }, meas: [X], disp: { bright: 1e308, grid: X }, td: -1e9, hold: NaN }, h: X, pb: { CH1: [X, X] }, pc: { CH1: X, CH2: '__proto__' } })
+    .replace('"p":{', '"p":{"__proto__":{"isAdmin":1},').replace('"m":{', '"m":{"__proto__":{"polluted":1},').replace('"s":{', '"s":{"__proto__":{"polluted":1},');
+  const open = async code => { await p.evaluate(() => { __app.restore({ v: 2, leads: [], probes: {}, mods: {} }); window.confirm = () => true; }); await p.evaluate(c => { location.hash = '#s=' + c; }, code); await p.waitForTimeout(700);
+    return p.evaluate(() => ({ pwn: window.__pwn || 0, polluted: ({}).polluted || ({}).isAdmin || null, injected: document.querySelectorAll('img[src="x"], svg[onload]').length, leads: __app.sim.leads.map(l => l.a + '>' + l.b + ':' + l.color), toast: document.getElementById('toast').textContent, trig: __app.scope.st.trig.src, menu: __app.scope.st.menu, grid: __app.scope.st.disp.grid })); };
+  let r = await open('j' + b64u(evil));
+  ok(!r.pwn && !r.polluted && !r.injected, 'nothing ran, nothing polluted ' + JSON.stringify(r));
+  eq(r.leads, ['master.SINE2>adder.A:red'], 'only the real lead, in a real colour');
+  ok(r.trig === 'CH1' && (r.menu === null || /^[A-Z0-9]+$/.test(r.menu)) && r.grid === 'Dots', 'scope settings put back to valid values ' + JSON.stringify(r));
+  r = await open('z' + b64u(zlib.deflateRawSync(evil))); ok(!r.pwn && !r.polluted && r.leads.length === 1, 'same when compressed');
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.waitForTimeout(800); eq(errs, [], 'the scope keeps running');
+  const bad = /not complete/;
+  r = await open('j' + b64u(JSON.stringify({ v: 2, l: Array.from({ length: 2000 }, () => ['master.SINE2', 'adder.A', 'red']) }))); ok(bad.test(r.toast) && !r.leads.length, 'too many leads refused');
+  const heap0 = await p.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0);
+  r = await open('z' + b64u(zlib.deflateRawSync('{"v":2,"l":[],"x":"' + 'A'.repeat(100e6) + '"}'))); ok(bad.test(r.toast), 'decompression bomb refused');
+  const heap1 = await p.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0); ok(heap1 - heap0 < 50e6, 'without filling the memory: +' + Math.round((heap1 - heap0) / 1e6) + ' MB');
+  r = await open('j' + b64u('{"v":2,"l":[],"s":' + '['.repeat(100000) + ']'.repeat(100000) + '}')); ok(bad.test(r.toast), 'deep nesting refused');
+  r = await open('zzzz' + 'Q'.repeat(3000)); ok(bad.test(r.toast), 'junk refused');
+  // a lead already on the kit survives a refused link
+  await p.evaluate(() => __app.restore({ v: 2, leads: [{ a: 'master.SINE2', b: 'adder.B', color: 'blue' }], probes: {}, mods: {} }));
+  await p.evaluate(c => { window.confirm = () => true; location.hash = '#s=' + c; }, 'j' + b64u('{"v":2,"l":[["master.SINE2","adder.A","red"]],"s":"oops"}')); await p.waitForTimeout(600);
+  eq(await p.evaluate(() => __app.sim.leads.map(l => l.b)), ['adder.B'], 'nothing half-loaded');
+  eq(await p.evaluate(() => [...document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]')].map(m => /frame-src 'none'/.test(m.content) && /object-src 'none'/.test(m.content) && /base-uri 'none'/.test(m.content))), [true], 'CSP forbids frames, plugins and base changes');
+});
+
 T('DK01', 'Workspace', 'Dark-mode extensions and forced dark mode do not recolour the program: opt-out tags present; an inverting filter, a Night-Eye-like sheet, a Dark-Reader-like sheet and late additions are switched off; Chrome forced dark (system dark) changes nothing', async p => {
   eq(await p.evaluate(() => [!!document.querySelector('meta[name="darkreader-lock"]'), document.querySelector('meta[name="color-scheme"]')?.content, getComputedStyle(document.documentElement).colorScheme]), [true, 'only light', 'light only'], 'opt-out tags');
   const look = q => q.evaluate(() => { const g = el => { const c = getComputedStyle(el); return [c.backgroundColor, c.color, c.filter]; }; return JSON.stringify([g(document.documentElement), g(document.body), g(document.getElementById('rail')), g(document.querySelector('#rail .key'))]); });

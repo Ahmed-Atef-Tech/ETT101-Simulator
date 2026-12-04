@@ -2,16 +2,31 @@
 const { app, BrowserWindow, shell, session, Menu, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { pathToFileURL } = require('url');
 
 const REPO = 'Ahmed-Atef-Tech/ETT101-Simulator';
 const IS_MAC = process.platform === 'darwin';
 let win = null;
 
+// ---- security: the window may only ever show our own page, and only that page may talk to this process ----
+const PAGE = pathToFileURL(path.join(__dirname, 'index.html'));
+const isOurs = u => { try { const x = new URL(u); return x.protocol === 'file:' && decodeURIComponent(x.pathname) === decodeURIComponent(PAGE.pathname); } catch (e) { return false; } };
+const fromUs = e => !!(e && e.senderFrame && isOurs(e.senderFrame.url));
+// links leave the program only to the web browser, only as https, and only when they look like a normal address
+const safeWeb = u => { try { const x = new URL(String(u)); return x.protocol === 'https:' && String(u).length < 2048 && !x.username && !x.password; } catch (e) { return false; } };
+const openWeb = u => { if (safeWeb(u)) shell.openExternal(String(u)); };
+
 function loadLinks() {
   // help-links.json next to the .exe lets the instructor add YouTube links without rebuilding
   const dirs = [process.env.PORTABLE_EXECUTABLE_DIR, path.dirname(process.execPath)].filter(Boolean);
   const candidates = [...dirs.map(d => path.join(d, 'help-links.json')), path.join(__dirname, 'help-links.json')];
-  for (const p of candidates) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { } }
+  for (const p of candidates) {
+    try { // only plain https video links get through; anything else in the file is ignored
+      const raw = JSON.parse(fs.readFileSync(p, 'utf8')), out = {};
+      if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) if (/^[\w.-]{1,64}$/.test(k) && typeof v === 'string' && safeWeb(v)) out[k] = v;
+      return out;
+    } catch (e) { }
+  }
   return {};
 }
 
@@ -22,13 +37,18 @@ function create() {
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 1100, minHeight: 650, show: false, backgroundColor: '#1d2229',
     title, icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, webviewTag: false, navigateOnDragDrop: false, spellcheck: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.on('page-title-updated', e => e.preventDefault());
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'audioCapture'));
-  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' || perm === 'audioCapture');
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  // the microphone (audio only) for our own page; nothing else, for nobody else
+  const micOnly = (perm, d) => perm === 'audioCapture' || (perm === 'media' && !!d && (Array.isArray(d.mediaTypes) ? d.mediaTypes.length > 0 && d.mediaTypes.every(t => t === 'audio') : d.mediaType === 'audio'));
+  // the page is one self-contained file: it may load itself and nothing else from the disk
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['file://*/*'] }, (d, cb) => cb({ cancel: !isOurs(d.url) }));
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(isOurs((d && d.requestingUrl) || wc.getURL()) && micOnly(perm, d)));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin, d) => !!wc && isOurs(wc.getURL()) && micOnly(perm, d));
+  win.webContents.setWindowOpenHandler(({ url }) => { openWeb(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!isOurs(url)) { e.preventDefault(); openWeb(url); } });
+  win.webContents.on('will-redirect', (e, url) => { if (!isOurs(url)) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     if (input.type === 'keyDown' && input.key === 'F12' && input.control && input.shift) win.webContents.openDevTools({ mode: 'detach' });
@@ -51,7 +71,8 @@ function setupUpdates() {
   // the Settings button "Check for updates": answers { state, version } to the page
   //   latest | downloading (Windows: it downloads, then asks to restart) | ready | mac (open the download page) | error
   const newer = (a, b) => { const p = v => String(v).split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-  ipcMain.handle('ett:checkUpdate', async () => {
+  ipcMain.handle('ett:checkUpdate', async e => {
+    if (!fromUs(e)) return { state: 'error', message: 'not allowed' };
     if (ready) return { state: 'ready', version: ready };
     manual = true;
     try {
@@ -62,7 +83,7 @@ function setupUpdates() {
     } catch (e) { return { state: 'error', message: String(e && e.message || e) }; }
     finally { manual = false; }
   });
-  ipcMain.handle('ett:installUpdate', () => { if (ready) setImmediate(() => autoUpdater.quitAndInstall(true, true)); });
+  ipcMain.handle('ett:installUpdate', e => { if (fromUs(e) && ready) setImmediate(() => autoUpdater.quitAndInstall(true, true)); });
   const ask = (opts) => dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'info', defaultId: 0, cancelId: 1, noLink: true, ...opts });
 
   autoUpdater.on('update-available', async info => {
@@ -96,9 +117,14 @@ function setupUpdates() {
   setInterval(check, 60 * 60 * 1000);    // and every hour while it stays open
 }
 
-ipcMain.handle('ett:open', (e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
-ipcMain.on('ett:links', e => { e.returnValue = loadLinks(); });
+ipcMain.handle('ett:open', (e, url) => { if (fromUs(e)) openWeb(url); });
+ipcMain.on('ett:links', e => { e.returnValue = fromUs(e) ? loadLinks() : {}; });
 ipcMain.on('ett:version', e => { e.returnValue = app.getVersion(); });
+// no other window, frame or <webview> can ever be opened inside the program
+app.on('web-contents-created', (ev, wc) => {
+  wc.on('will-attach-webview', e => e.preventDefault());
+  wc.setWindowOpenHandler(({ url }) => { openWeb(url); return { action: 'deny' }; });
+});
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
