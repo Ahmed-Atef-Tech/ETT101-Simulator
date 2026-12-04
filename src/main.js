@@ -472,7 +472,7 @@ function setTraining(on) {
 }
 $('#tGuide').onclick = () => setTraining(!training);
 $('#btnGuide').onclick = () => { const g = $('#guide'); g.classList.toggle('open'); if (g.classList.contains('open')) { if (!training) setTraining(true); renderGuide(); } else drawGhost(); };
-$('#vKit').onclick = () => setView('kit'); $('#vBoth').onclick = () => setView('both'); $('#vScope').onclick = () => setView('scope');
+$('#vKit').onclick = () => setView('kit'); $('#vBoth').onclick = () => setView('both'); $('#vScope').onclick = () => { setView('scope'); offerScopeGuide(); };
 $('#btnFull').onclick = recentre;
 $('#btnSettings').onclick = () => $('#settings').classList.toggle('open');
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); applyTexts(); });
@@ -829,9 +829,9 @@ window.addEventListener('keydown', e => {
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && (key === 'z' || key === 'y')) { e.preventDefault(); if (key === 'y' || e.shiftKey) redo(); else undo(); return; }
-  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#rateDlg').classList.contains('open')) rateLater(); if (wires.sel) wires.select(null); }
+  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#sgOffer').classList.contains('open')) closeSgOffer(true); if ($('#rateDlg').classList.contains('open')) rateLater(); if (wires.sel) wires.select(null); }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (key === '1') setView('kit'); if (key === '2') setView('both'); if (key === '3') setView('scope');
+  if (key === '1') setView('kit'); if (key === '2') setView('both'); if (key === '3') { setView('scope'); offerScopeGuide(); }
   if (key === 'f') toggleFull();
 });
 // keep the browser itself from zooming with Ctrl +/-; map them to the bench
@@ -859,13 +859,25 @@ function runTour() {
 $('#btnTour').onclick = runTour;
 // the oscilloscope guide: a demo wiring (CH1 on the 2 kHz sine; CH2 on the 2 kHz square for its own step), then everything put back
 function runScopeGuide() {
-  closeMenus(); $('#settings').classList.remove('open'); if (tourOpen()) endTour(false);
+  closeSgOffer(true); closeMenus(); $('#settings').classList.remove('open'); if (tourOpen()) endTour(false);
   histCommit(); const before = snapshot(), back = viewMode; guideBusy = true;
   restore({ v: 2, leads: [], probes: { CH1: 'master.SINE2', CH2: null, EXT: null }, mods: before.mods, scope: JSON.parse(SCOPE_DEFAULT) }, true);
   Object.assign(scope.st, JSON.parse(SCOPE_DEFAULT)); scope.st.ch.CH2.on = false; scope.hooks.changed();
   startTour(() => { guideBusy = false; try { restore(before); } catch (e) { } setView(RECTS[back] ? back : 'both'); }, { view: setView, steps: scopeSteps(scope, (ch, sock) => { if (sim.probes[ch] !== sock) wires.setProbe(ch, sock); }), cls: 'sguide', done: 'sgDone' });
 }
 $('#btnScopeGuide').onclick = runScopeGuide;
+// the first time someone opens the Scope view by themselves: a small offer of the guide, once (Start or No thanks);
+// if it is left unanswered and the view changes, it is offered again next time
+const SG_KEY = 'ett.sgOffer';
+function offerScopeGuide() {
+  try { if (localStorage.getItem(SG_KEY)) return; } catch (e) { return; }
+  if (tourOpen() || document.getElementById('remember') || document.querySelector('#modal.open, .dlgWrap.open') || $('#sgOffer').classList.contains('open')) return;
+  const o = $('#sgOffer'); o.classList.add('open'); setTimeout(() => $('#sgGo').focus({ preventScroll: true }), 60);
+}
+function closeSgOffer(decided) { $('#sgOffer').classList.remove('open'); if (decided) try { localStorage.setItem(SG_KEY, '1'); } catch (e) { } }
+$('#sgGo').onclick = () => { closeSgOffer(true); runScopeGuide(); };
+$('#sgNo').onclick = () => closeSgOffer(true); $('#sgX').onclick = () => closeSgOffer(true);
+for (const id of ['vKit', 'vBoth']) $('#' + id).addEventListener('click', () => closeSgOffer(false));
 function firstStart() { let seen = false, toured = false; try { seen = localStorage.getItem('ett.notice') === '1'; toured = localStorage.getItem('ett.tour') === '1'; localStorage.setItem('ett.notice', '1'); } catch (e) { toured = true; }
   if (!seen) { showAbout(); if (!toured) afterModal = runTour; } else if (!toured) setTimeout(runTour, 500); }
 // before all of that, once (also for those who had the program before): the remembrance message
@@ -894,4 +906,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__sim = sim; window.__perf = () => loadAvg; window.__fps = () => ({ fps: 1000 / msAvg, scopeEvery });
-window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour, scope: runScopeGuide }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };
+window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour, scope: runScopeGuide, offer: offerScopeGuide }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };

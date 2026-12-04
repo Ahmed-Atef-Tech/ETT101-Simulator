@@ -25,7 +25,7 @@ async function open(opts = {}) {
   p.on('dialog', d => { p.dialogs.push(d.message()); (p.dialogAnswer === false ? d.dismiss() : d.accept()).catch(() => { }); });
   if (opts.init) await p.addInitScript(opts.init);
   await p.goto(URL); await p.waitForFunction(() => window.__app && window.__app.sim);
-  if (!opts.keep) { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); }); await p.reload(); await p.waitForFunction(() => window.__app); }
+  if (!opts.keep) { await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); }); await p.reload(); await p.waitForFunction(() => window.__app); }
   else await p.evaluate(() => document.getElementById('modal').classList.remove('open'));
   await p.waitForTimeout(250);
   return p;
@@ -281,7 +281,7 @@ T('DL01', 'Undo', 'Delete or Backspace removes the highlighted lead or probe (Ct
 
 T('FR01', 'Security', 'Clickjacking: inside a frame of another site the web version shows only a link to its own address; in its own site, or framed by itself, it runs normally', async p => {
   const dir = path.resolve(__dirname, '../../dist/web'); const ctx = await browser.newContext({ viewport: { width: 1200, height: 700 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } });
   await ctx.route('https://ett.test/**', r => { const f = new (require('url').URL)(r.request().url()).pathname; if (f === '/same.html') return r.fulfill({ contentType: 'text/html', body: '<iframe id="f" src="/index.html" style="width:1100px;height:650px"></iframe>' }); const fp = path.join(dir, f); return fs.existsSync(fp) ? r.fulfill({ path: fp }) : r.fulfill({ status: 404 }); });
   await ctx.route('https://evil.test/**', r => r.fulfill({ contentType: 'text/html', body: '<h1>Free prizes</h1><iframe id="f" src="https://ett.test/index.html#s=jabc" style="width:1100px;height:650px;opacity:.01"></iframe>' }));
   const q = await ctx.newPage();
@@ -347,6 +347,30 @@ T('SG01', 'Workspace', 'Oscilloscope guide: 14 live steps (the scope really chan
     for (let i = 0; i < 14; i++) { const r = await q.evaluate(() => { const c = document.querySelector('#tour .tourCard').getBoundingClientRect(), sc = document.querySelector('#scope canvas').getBoundingClientRect(); return { on: c.left >= 0 && c.top >= 0 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1, over: !(c.left >= sc.right - 2 || c.right <= sc.left + 2 || c.top >= sc.bottom - 2 || c.bottom <= sc.top + 2), t: document.getElementById('tourTitle').textContent }; }); if (!r.on || r.over) bad.push(i + 1 + ':' + JSON.stringify(r)); if (i === 3 && !motion) { await q.waitForTimeout(900); /* one change, then still */ const a = await q.evaluate(() => __app.scope.st.ch.CH1.vd); await q.waitForTimeout(2000); bad = bad.concat(a === await q.evaluate(() => __app.scope.st.ch.CH1.vd) ? [] : ['reduced motion kept moving']); } await q.tap('#tour .tourNext'); await q.waitForTimeout(500); }
     eq(bad, [], `${name} ${lang}: every card on screen, beside the scope screen`); if (lang === 'ar') ok(true, 'Arabic'); await q.ctxDone();
   }
+});
+
+T('SO01', 'Workspace', 'First time in the Scope view (button or key 3): a one-time offer of the oscilloscope guide; Start opens it, No thanks / ✕ / Esc never ask again, leaving the view unanswered asks again; not over a guide; Arabic; phones', async p => {
+  const open = () => p.evaluate(() => document.getElementById('sgOffer').classList.contains('open'));
+  await p.evaluate(() => localStorage.removeItem('ett.sgOffer'));
+  await p.click('#vBoth'); ok(!(await open()), 'not on other views');
+  await p.click('#vScope'); await p.waitForTimeout(300); ok(await open(), 'offered on the first Scope view');
+  ok(await p.evaluate(() => { const r = document.querySelector('#sgOffer .sgIn').getBoundingClientRect(), c = document.querySelector('#scope canvas').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }), 'on screen');
+  await p.click('#vKit'); await p.waitForTimeout(300); ok(!(await open()), 'leaving the view hides it'); eq(await p.evaluate(() => localStorage.getItem('ett.sgOffer')), null, 'unanswered: not remembered');
+  await p.keyboard.press('3'); await p.waitForTimeout(300); ok(await open(), 'key 3 offers it again');
+  await p.click('#sgGo'); await p.waitForTimeout(500); ok(await app(p, () => __app.tour.open()) && !(await open()), 'Start opens the guide');
+  eq(await p.evaluate(() => localStorage.getItem('ett.sgOffer')), '1', 'remembered'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.click('#vBoth'); await p.click('#vScope'); await p.waitForTimeout(300); ok(!(await open()), 'never again');
+  for (const how of ['#sgNo', '#sgX', 'Escape']) {
+    await p.evaluate(() => localStorage.removeItem('ett.sgOffer')); await p.click('#vBoth'); await p.click('#vScope'); await p.waitForTimeout(300); ok(await open(), 'offered (' + how + ')');
+    if (how === 'Escape') await p.keyboard.press('Escape'); else await p.click(how); await p.waitForTimeout(300);
+    ok(!(await open()) && (await p.evaluate(() => localStorage.getItem('ett.sgOffer'))) === '1', how + ' closes it for good');
+  }
+  // not on top of the welcome guide
+  await p.evaluate(() => localStorage.removeItem('ett.sgOffer')); await app(p, () => __app.tour.start()); await app(p, () => __app.tour.offer()); ok(!(await open()), 'never over a guide'); await p.keyboard.press('Escape');
+  // Arabic and a phone
+  const q = await phone(p, 'Pixel 7 landscape', 'ar'); await q.evaluate(() => localStorage.removeItem('ett.sgOffer')); await q.tap('#vScope'); await q.waitForTimeout(400);
+  const r = await q.evaluate(() => { const b = document.querySelector('#sgOffer .sgIn').getBoundingClientRect(); return { on: document.getElementById('sgOffer').classList.contains('open'), fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, t: document.getElementById('sgTitle').textContent }; });
+  ok(r.on && r.fits && /راسم الإشارة/.test(r.t), 'phone, Arabic ' + JSON.stringify(r)); await q.tap('#sgGo'); await q.waitForTimeout(500); ok(await q.evaluate(() => __app.tour.open()), 'tap Start'); await q.ctxDone();
 });
 
 T('SC01', 'Scope', 'Every front-panel key can be clicked (hit areas) without errors', async p => {
@@ -470,7 +494,7 @@ async function phone(p, name, lang = 'en', fsAuto = false) { // fsAuto: let the 
   q.on('pageerror', e => p.errs.push('phone pageerror: ' + e.message));
   q.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_FILE_NOT_FOUND|net::|manifest/i.test(m.text())) p.errs.push('phone console: ' + m.text()); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app);
-  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.lang', l[0]); if (!l[1]) localStorage.setItem('ett.fs', '0'); }, [lang, fsAuto]); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(300);
+  await q.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.lang', l[0]); if (!l[1]) localStorage.setItem('ett.fs', '0'); }, [lang, fsAuto]); await q.reload(); await q.waitForFunction(() => window.__app); await q.waitForTimeout(300);
   q.cdp = await ctx.newCDPSession(q);
   const T = (type, pts) => q.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((t, i) => ({ x: t.x, y: t.y, id: t.id ?? i + 1, radiusX: 4, radiusY: 4 })) });
   q.fingerDrag = async (a, b, steps = 8) => { await T('touchStart', [a]); for (let k = 1; k <= steps; k++) await T('touchMove', [{ x: a.x + (b.x - a.x) * k / steps, y: a.y + (b.y - a.y) * k / steps }]); await T('touchEnd', []); await q.waitForTimeout(80); };
@@ -604,7 +628,7 @@ T('MB06', 'Phone', 'Full screen: on a phone the first tap fills the screen (no a
   // iPhone Safari: no full-screen API for pages
   const dev = { ...devices['iPhone 14 landscape'] }; delete dev.defaultBrowserType;
   const ctx = await browser.newContext(dev); q = await ctx.newPage();
-  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); });
+  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app);
   eq(await q.evaluate(() => [!document.getElementById('fsRow').hidden, document.getElementById('fsSeg').hidden, !document.getElementById('fsNote').hidden]), [true, true, true], 'iPhone: home-screen note instead of the switch');
   ok(await q.evaluate(() => !document.getElementById('btnFS').hidden), 'iPhone: button shown'); await q.tap('#btnFS'); await q.waitForTimeout(200);
@@ -624,7 +648,7 @@ T('MB07', 'Phone', 'Phone held upright: the toolbar is one wide "Turn the phone 
     ok(await q.evaluate(() => !!document.fullscreenElement), lang + ': tapping it goes full screen'); await q.ctxDone();
   }
   const dev = { ...devices['iPhone 12'] }; delete dev.defaultBrowserType; const ctx = await browser.newContext(dev), q = await ctx.newPage();
-  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); });
+  await q.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); });
   await q.goto(WEB); await q.waitForFunction(() => window.__app); await q.tap('#rotFull'); await q.waitForTimeout(200);
   ok(await q.evaluate(() => /sideways/.test(document.getElementById('toast').textContent) && getComputedStyle(document.getElementById('rotate')).display === 'none'), 'iPhone: asks to turn the phone, notice closes');
   await ctx.close();
@@ -677,7 +701,7 @@ T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and
   const dir = path.resolve(__dirname, '../../dist/web');
   await w.route('https://ett.test/**', r => { const f = new (require('url').URL)(r.request().url()).pathname.replace(/^\/$/, '/index.html'); if (f === '/sw.js') return r.fulfill({ status: 200, contentType: 'text/javascript', body: `const CACHE = 'ett101-${swVer}';` }); const fp = path.join(dir, f); return fs.existsSync(fp) ? r.fulfill({ path: fp }) : r.fulfill({ status: 404 }); });
   await w.goto('https://ett.test/index.html'); await w.waitForFunction(() => window.__app);
-  await w.evaluate(() => { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); }); await w.reload(); await w.waitForFunction(() => window.__app);
+  await w.evaluate(() => { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); }); await w.reload(); await w.waitForFunction(() => window.__app);
   const wired = await w.evaluate(() => { const k = Object.keys(__app.setups)[0]; __app.restore(__app.setups[k]); return JSON.stringify(__app.sim.leads.map(l => [l.a, l.b])); }); ok(wired.length > 10, 'a setup on the kit');
   const wrun = async () => { await w.click('#btnSettings'); await w.click('#btnUpd'); await w.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy')); return w.evaluate(() => [document.getElementById('updMsg').textContent, document.getElementById('updGo').hidden ? null : document.getElementById('updGo').textContent]); };
   let wr = await wrun(); ok(/latest version/.test(wr[0]) && !wr[1], 'web, same version ' + wr);
@@ -735,7 +759,7 @@ T('DK01', 'Workspace', 'Dark-mode extensions and forced dark mode do not recolou
   ok(st.off === 4 && !st.attr && st.mine === '' && st.own === '', 'dark sheets off, harmless one and ours on ' + JSON.stringify(st));
   // Chrome's automatic dark theme, with the system in dark mode
   const b2 = await chromium.launch({ args: ['--blink-settings=forceDarkModeEnabled=true'] });
-  const snap = async (br) => { const c = await br.newContext({ viewport: { width: 1200, height: 700 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } }); const q = await c.newPage(); await q.goto(URL); await q.waitForFunction(() => window.__app); await q.waitForTimeout(1500); const shot = await q.screenshot({ clip: { x: 0, y: 0, width: 1200, height: 60 } }); await c.close(); return shot; };
+  const snap = async (br) => { const c = await br.newContext({ viewport: { width: 1200, height: 700 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } }); const q = await c.newPage(); await q.goto(URL); await q.waitForFunction(() => window.__app); await q.waitForTimeout(1500); const shot = await q.screenshot({ clip: { x: 0, y: 0, width: 1200, height: 60 } }); await c.close(); return shot; };
   const a = await snap(browser), d = await snap(b2); await b2.close();
   ok(a.equals(d), 'forced dark changes nothing (toolbar pixels identical)');
 });

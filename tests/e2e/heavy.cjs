@@ -13,7 +13,7 @@ async function page(browser, opts = {}, url = URL) {
   p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text()); });
   p.on('dialog', d => d.accept());
   await p.goto(url); await p.waitForFunction(() => window.__app);
-  await p.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.fs', '0'); if (l) localStorage.setItem('ett.lang', l); }, opts.lang);
+  await p.evaluate(l => { localStorage.clear(); localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.sgOffer', '1'); localStorage.setItem('ett.tour', '1'); localStorage.setItem('ett.fs', '0'); if (l) localStorage.setItem('ett.lang', l); }, opts.lang);
   await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(300); return p;
 }
 const T = async (name, fn) => { if (want.length && !want.includes(name)) return; const t0 = Date.now(); const f0 = fails; console.log(`== ${name}`); try { await fn(); } catch (e) { fails++; console.log('  ✗ crashed: ' + e.message.split('\n')[0]); } console.log(`   ${fails === f0 ? 'PASS' : 'FAIL'} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); };
