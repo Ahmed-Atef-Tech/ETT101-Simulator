@@ -22,7 +22,7 @@ export function scopeSteps(scope, probe) { // probe(ch, socket): plugs or unplug
   const peaks = () => { const f = scope.frame.CH1, vd = scope.vd('CH1'), p = ch1().pos; if (!f || !f.y || !f.y.length) return [3, -3]; let hi = -1e9, lo = 1e9; for (const v of f.y) { if (v > hi) hi = v; if (v < lo) lo = v; } return [hi / vd + p, lo / vd + p]; };
   // a list of moves done one per tick, round and round; a move returning false is tried again next tick
   const script = (moves, ms) => { let k = 0; const id = setInterval(() => { if (moves[k % moves.length]() !== false) k++; }, ms); return () => clearInterval(id); };
-  const base = { view: 'scopeGuide', dock: '#scope', clear: '#scope' };
+  const base = { view: 'scopeGuide', dock: '#scope .scopeBody', clear: '#scope .scopeBody' };
   return [
     { ...base, title: A('The oscilloscope, step by step', 'راسم الإشارة خطوة بخطوة'),
       text: A('This guide shows the controls you need most, live on the scope. Probe CH1 is now on the 2 kHz sine of the kit (the yellow wave). Watch the screen as each control is worked for you. Your own wiring and settings come back when the guide closes.',

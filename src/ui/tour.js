@@ -118,7 +118,7 @@ const STEPS = [
     text: A('Language, sound, saving and opening your wiring, help, and this guide if you want to see it again.', 'اللغة والصوت وحفظ التوصيلات وفتحها والمساعدة، وهذا الدليل إذا أردت أن تراه مرة أخرى.') },
 ];
 
-let root = null, i = 0, onEnd = null, setView = null, steps = STEPS, stop = null, doneKey = 'tourDone';
+let root = null, ro = null, rq = 0, i = 0, onEnd = null, setView = null, steps = STEPS, stop = null, doneKey = 'tourDone';
 const $ = s => document.querySelector(s);
 const touchUI = window.matchMedia && matchMedia('(pointer: coarse)').matches; // phones and tablets get touch wording
 const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -134,11 +134,14 @@ export function startTour(done, opts = {}) {
   if (opts.cls) root.classList.add(opts.cls);
   document.body.appendChild(root);
   window.addEventListener('keydown', onKey, true); window.addEventListener('resize', place);
+  /* the card's size settles after it is placed (its width animates, fonts arrive): place it again whenever it changes */
+  if (window.ResizeObserver) { ro = new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(place); }); ro.observe(root.querySelector('.tourCard')); }
   show();
 }
 export function endTour(finished = true) {
   if (!root) return;
   if (stop) { try { stop(); } catch (e) { } stop = null; }
+  if (ro) { ro.disconnect(); ro = null; } cancelAnimationFrame(rq);
   root.remove(); root = null; window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', place);
   if (finished && onEnd) onEnd();
 }
@@ -194,11 +197,13 @@ function place() {
   let cw = cardW(st); card.style.width = cw + 'px'; let ch = card.offsetHeight;
   let x, y;
   const dock = st.dock && $(st.dock), dr = dock && dock.getBoundingClientRect();
-  card.style.maxHeight = '';
+  card.style.maxHeight = ''; card.classList.remove('narrow');
   if (dr && dr.width) { // beside the scope, never over its screen: below it on tall screens, to its right on short ones
     const below = H - dr.bottom - 12, right = W - dr.right - 12;
-    if (below >= 150 || (below >= 125 && below * W > right * H)) { cw = Math.min(620, W - 32); card.style.width = cw + 'px'; ch = card.offsetHeight; x = Math.max(16, Math.min(W - cw - 16, (dr.left + dr.right) / 2 - cw / 2)); if (ch > H - dr.bottom - 16) { card.style.maxHeight = Math.max(120, H - dr.bottom - 16) + 'px'; ch = card.offsetHeight; } y = Math.max(dr.bottom + 8, H - ch - 12); }
-    else { cw = Math.max(200, Math.min(380, right - 4)); card.style.width = cw + 'px'; /* narrow strips: the card may cover the knobs' side, never the screen */ ch = card.offsetHeight; if (ch > H - 60) { card.style.maxHeight = H - 60 + 'px'; ch = H - 60; } x = Math.min(W - cw - 8, dr.right + 8); y = Math.max(52, Math.min(H - ch - 8, (H - ch) / 2 + 20)); }
+    let under = below >= 150 || (below >= 125 && below * W > right * H);
+    if (under) { cw = Math.min(620, W - 32); card.style.width = cw + 'px'; ch = card.offsetHeight; x = Math.max(16, Math.min(W - cw - 16, (dr.left + dr.right) / 2 - cw / 2)); if (ch > H - dr.bottom - 16) { card.style.maxHeight = Math.max(120, H - dr.bottom - 16) + 'px'; ch = card.offsetHeight; } y = Math.max(dr.bottom + 8, H - ch - 12);
+      if (y + ch > H - 4 && right >= 250) { under = false; card.style.maxHeight = ''; } } /* even at its shortest it does not fit under the scope: beside it instead */
+    if (!under) { cw = Math.max(200, Math.min(380, right - 4)); card.style.width = cw + 'px'; card.classList.toggle('narrow', cw < 340 || card.scrollWidth > card.clientWidth + 1); /* the dots go when the buttons need the room (longer Arabic labels) */ /* narrow strips: the card may cover the knobs' side, never the screen */ ch = card.offsetHeight; if (ch > H - 60) { card.style.maxHeight = H - 60 + 'px'; ch = H - 60; } x = Math.min(W - cw - 8, dr.right + 8); y = Math.max(52, Math.min(H - ch - 8, (H - ch) / 2 + 20)); }
   }
   else if (!tr) { x = (W - cw) / 2; y = (H - ch) / 2; }
   else {

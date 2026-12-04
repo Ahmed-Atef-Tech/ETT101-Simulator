@@ -73,7 +73,7 @@ export class Scope {
   bncPos(ch) { const p = { CH1: [990, 472], CH2: [1118, 472], EXT: [1250, 472] }[ch]; return [this.X + p[0] * this.S, this.Y + p[1] * this.S]; }
   drawPanel() {
     const g = this.g;
-    el('rect', { x: 0, y: 0, width: 1400, height: 545, rx: 22, fill: 'url(#scopeBody)', stroke: '#9c978d', 'stroke-width': 2 }, g);
+    el('rect', { class: 'scopeBody', x: 0, y: 0, width: 1400, height: 545, rx: 22, fill: 'url(#scopeBody)', stroke: '#9c978d', 'stroke-width': 2 }, g); // the case itself (the guide docks beside it; the probe leads hang outside)
     el('rect', { x: 8, y: 8, width: 1384, height: 529, rx: 18, fill: 'none', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 2 }, g);
     el('rect', { x: 902, y: 18, width: 486, height: 508, rx: 12, fill: 'url(#scopeRight)', stroke: '#b9b4aa', 'stroke-width': 1.5 }, g);
     // badge (no brand)

@@ -115,7 +115,8 @@ const RECTS = { kit: [26, 6, 1192, 996], scope: [scope.X, scope.Y, 1400 * scope.
 function setView(m) {
   if (m === 'scopeGuide') { // the scope with room for the guide's card: below it on tall screens, to its right on short ones
     const [x, y, w, h] = RECTS.scope, r = svg.getBoundingClientRect();
-    if (r.height < 470 || r.width / r.height > 2.3) focusRect(x, y, w * 1.42, h, 0.015); else focusRect(x, y, w, h * 1.62, 0.015);
+    if (r.height < 470 || r.width / r.height > 2.3) focusRect(x, y, w * Math.max(1.42, r.width / Math.max(200, r.width - 250)), h, 0.015); // at least 250 px beside it for the card
+    else focusRect(x, y, w, h * 1.62, 0.015);
     return;
   }
   viewMode = m; if (RECTS[m]) lastFit = m; try { localStorage.setItem('ett.view', m); } catch (e) { }
@@ -872,7 +873,11 @@ const SG_KEY = 'ett.sgOffer';
 function offerScopeGuide() {
   try { if (localStorage.getItem(SG_KEY)) return; } catch (e) { return; }
   if (tourOpen() || document.getElementById('remember') || document.querySelector('#modal.open, .dlgWrap.open') || $('#sgOffer').classList.contains('open')) return;
-  const o = $('#sgOffer'); o.classList.add('open'); setTimeout(() => $('#sgGo').focus({ preventScroll: true }), 60);
+  const o = $('#sgOffer'); o.style.width = ''; o.classList.remove('side');
+  // under the toolbar if that leaves the scope screen free; otherwise beside the screen, over the knobs' side
+  const c = scope.cv.getBoundingClientRect(), box = o.querySelector('.sgIn').getBoundingClientRect(), room = innerWidth - c.right - 16;
+  if (c.top < 58 + box.height + 6 && room >= 220) { o.classList.add('side'); o.style.width = Math.min(360, room) + 'px'; }
+  o.classList.add('open'); setTimeout(() => $('#sgGo').focus({ preventScroll: true }), 60);
 }
 function closeSgOffer(decided) { $('#sgOffer').classList.remove('open'); if (decided) try { localStorage.setItem(SG_KEY, '1'); } catch (e) { } }
 $('#sgGo').onclick = () => { closeSgOffer(true); runScopeGuide(); };
