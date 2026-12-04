@@ -2,10 +2,14 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; font-src data:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://api.github.com https://docs.google.com">
 <title>Telecoms-Trainer 101 Simulator (unofficial)</title>
-<style>
+<style data-ett>
+/* our own colours, also with a dark-mode browser extension or forced dark mode (see src/ui/nodark.js) */
+:root { color-scheme: only light; } html:root:root, html:root:root > body { filter: none !important; }
 /*FONTS*/
 :root {
   --mat: #2a3b40; --mat-dot: #34494f; --mat-ink: #93a8ad;

@@ -564,7 +564,7 @@ T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and
   await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
   await p.click('#updGo'); eq(await p.evaluate(() => window.__opened[0]), 'https://ahmed-atef-tech.github.io/ETT101-Simulator/', 'opens the download page');
   await p.click('#updClose'); ok(!(await p.evaluate(() => document.getElementById('updDlg').classList.contains('open'))), 'Close closes');
-  api = { tag_name: 'v' + require('../../package.json').version }; r = await run(); ok(/latest version/.test(r.msg) && !r.go, 'same version: latest ' + JSON.stringify(r)); await p.keyboard.press('Escape'); await p.click('#updX');
+  api = { tag_name: 'v' + require('../../package.json').version }; r = await run(); ok(/latest version/.test(r.msg) && !r.go, 'same version: latest ' + JSON.stringify(r)); await p.keyboard.press('Escape'); ok(!(await p.evaluate(() => document.getElementById('updDlg').classList.contains('open'))), 'Esc closes');
   api = null; r = await run(); ok(/no connection/.test(r.msg) && r.go === 'Try again', 'offline ' + JSON.stringify(r));
   api = { tag_name: 'v0.1.0' }; await p.click('#updGo'); await p.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy')); ok(/latest version/.test(await p.textContent('#updMsg')), 'Try again works; an older release is not "new"'); await p.click('#updX');
   await p.context().close();
@@ -593,6 +593,30 @@ T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and
   await w.evaluate(() => window.__before = 1); await Promise.all([w.waitForNavigation(), w.click('#updGo')]); await w.waitForFunction(() => window.__app);
   ok(!(await w.evaluate(() => window.__before)), 'reloaded'); eq(await w.evaluate(() => JSON.stringify(__app.sim.leads.map(l => [l.a, l.b]))), wired, 'wiring kept');
   await ctx.close();
+});
+
+T('DK01', 'Workspace', 'Dark-mode extensions and forced dark mode do not recolour the program: opt-out tags present; an inverting filter, a Night-Eye-like sheet, a Dark-Reader-like sheet and late additions are switched off; Chrome forced dark (system dark) changes nothing', async p => {
+  eq(await p.evaluate(() => [!!document.querySelector('meta[name="darkreader-lock"]'), document.querySelector('meta[name="color-scheme"]')?.content, getComputedStyle(document.documentElement).colorScheme]), [true, 'only light', 'light only'], 'opt-out tags');
+  const look = q => q.evaluate(() => { const g = el => { const c = getComputedStyle(el); return [c.backgroundColor, c.color, c.filter]; }; return JSON.stringify([g(document.documentElement), g(document.body), g(document.getElementById('rail')), g(document.querySelector('#rail .key'))]); });
+  const base = await look(p);
+  await p.evaluate(() => {
+    const add = (txt, attrs = {}, where = document.head) => { const st = document.createElement('style'); for (const k in attrs) st.setAttribute(k, attrs[k]); st.textContent = txt; where.appendChild(st); return st; };
+    add('html{filter:invert(90%) hue-rotate(180deg)!important}');
+    add('*{background-color:#1e1e1e!important;color:#ccc!important}', { id: 'nighteyedefaultcss' }); document.documentElement.setAttribute('nighteye', 'active');
+    add('div,button{background:#181a1b!important}', { class: 'darkreader darkreader--sync' });
+    add(Array.from({ length: 10 }, (_, i) => `.k${i},span,button{background-color:#222!important;color:#eee!important}`).join(''), {}, document.body);
+    document.documentElement.style.setProperty('filter', 'invert(1)', 'important');
+    window.__mine = add('.mine-test{outline:1px solid red}'); // a harmless foreign sheet stays on
+  });
+  await p.waitForTimeout(300);
+  eq(await look(p), base, 'colours unchanged');
+  const st = await p.evaluate(() => ({ off: document.querySelectorAll('style[data-ett-off]').length, attr: document.documentElement.hasAttribute('nighteye'), mine: window.__mine.media, own: document.querySelector('style[data-ett]').media }));
+  ok(st.off === 4 && !st.attr && st.mine === '' && st.own === '', 'dark sheets off, harmless one and ours on ' + JSON.stringify(st));
+  // Chrome's automatic dark theme, with the system in dark mode
+  const b2 = await chromium.launch({ args: ['--blink-settings=forceDarkModeEnabled=true'] });
+  const snap = async (br) => { const c = await br.newContext({ viewport: { width: 1200, height: 700 }, colorScheme: 'dark' }); await c.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } }); const q = await c.newPage(); await q.goto(URL); await q.waitForFunction(() => window.__app); await q.waitForTimeout(1500); const shot = await q.screenshot({ clip: { x: 0, y: 0, width: 1200, height: 60 } }); await c.close(); return shot; };
+  const a = await snap(browser), d = await snap(b2); await b2.close();
+  ok(a.equals(d), 'forced dark changes nothing (toolbar pixels identical)');
 });
 
 T('AK01', 'Workspace', 'Ask about something: the chat button opens WhatsApp with a first line naming the version (English and Arabic); on the smallest phones it moves into Settings', async p => {
@@ -643,7 +667,7 @@ T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour 
   await reopenAfter(8); await p.evaluate(() => __app.rate.maybe()); ok((await st()).open, 'again at use 9');
   await p.click('#rateNever'); s = await st(); ok(!s.open && s.rate === 'never', 'No thanks');
   await reopenAfter(30); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'never after No thanks');
-  await p.click('#btnSettings'); await p.click('#btnRate'); ok((await st()).open, 'Settings → Rate the program opens it any time'); await p.keyboard.press('Escape'); await p.click('#rateX');
+  await p.click('#btnSettings'); await p.click('#btnRate'); ok((await st()).open, 'Settings → Rate the program opens it any time'); await p.keyboard.press('Escape'); ok(!(await st()).open, 'Esc closes (as Later)');
   // Arabic
   await app(p, () => __app.setLang('ar')); await p.click('#btnSettings'); await p.click('#btnRate');
   eq(await p.textContent('#rateTitle'), 'ما رأيك في البرنامج؟', 'Arabic title'); eq((await p.getAttribute('#rateStars button[data-n="4"]', 'aria-label')).replace(/[\u2066\u2069]/g, ''), '4 من 5', 'Arabic star labels'); await p.click('#rateX');
@@ -696,6 +720,17 @@ T('RM01', 'Workspace', 'Remembrance message: once, before the notice and the gui
 });
 
 // ================================================================== new tools: undo, check wiring, share link, signal names
+T('UN02', 'Undo', 'Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z also with the Arabic keyboard layout (keys by place, not letter); view keys 1/2/3 with Arabic digits', async p => {
+  const press = (key, code, mods = {}) => p.evaluate(([key, code, mods]) => window.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...mods })), [key, code, mods]);
+  await wire(p, 'master.SINE2', 'adder.A'); await p.waitForTimeout(500); const n = await app(p, () => __app.sim.leads.length); ok(n >= 1, 'a lead');
+  await press('ئ', 'KeyZ', { ctrlKey: true }); eq(await app(p, () => __app.sim.leads.length), n - 1, 'Ctrl+Z on the Arabic layout undoes');
+  await press('غ', 'KeyY', { ctrlKey: true }); eq(await app(p, () => __app.sim.leads.length), n, 'Ctrl+Y on the Arabic layout redoes');
+  await press('ئ', 'KeyZ', { ctrlKey: true }); await press('ئ', 'KeyZ', { ctrlKey: true, shiftKey: true }); eq(await app(p, () => __app.sim.leads.length), n, 'Ctrl+Shift+Z redoes');
+  await press('z', 'KeyZ', { metaKey: true }); eq(await app(p, () => __app.sim.leads.length), n - 1, 'Cmd+Z (Mac) undoes');
+  const on = () => p.evaluate(() => ['vKit', 'vBoth', 'vScope'].find(id => document.getElementById(id).classList.contains('on')));
+  await press('١', 'Digit1'); eq(await on(), 'vKit', 'Arabic 1 → Kit'); await press('٣', 'Digit3'); eq(await on(), 'vScope', 'Arabic 3 → Scope'); await press('2', 'Numpad2'); eq(await on(), 'vBoth', 'keypad 2 → Both');
+});
+
 T('UN01', 'Undo', 'Undo / Redo: leads, knobs, probes and a loaded experiment come back in steps; the scope is left alone; Ctrl+Z / Ctrl+Y; not while typing', async p => {
   eq(await app(p, () => [document.getElementById('btnUndo').disabled, document.getElementById('btnRedo').disabled]), [true, true], 'nothing to undo at start');
   await wire(p, 'master.SINE2', 'adder.A'); await p.waitForTimeout(500);

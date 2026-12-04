@@ -1,3 +1,5 @@
+import { keepOwnColours } from './ui/nodark.js';
+keepOwnColours(); // before anything is drawn
 import { Sim } from './engine/sim.js';
 import { FS } from './engine/dsp.js';
 import { SOCKETS } from './engine/modules.js';
@@ -783,12 +785,14 @@ $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
 openFromAddress(); // opened from a shared link
 
 window.addEventListener('keydown', e => {
-  const typing = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) redo(); else undo(); return; }
-  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if (wires.sel) wires.select(null); }
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === '1') setView('kit'); if (e.key === '2') setView('both'); if (e.key === '3') setView('scope');
-  if (e.key === 'f' || e.key === 'F') toggleFull();
+  const typing = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
+  // keys by their place on the keyboard (e.code), so they also work with the Arabic layout (Z gives «ئ» there)
+  const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1) : String(e.key).toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && (key === 'z' || key === 'y')) { e.preventDefault(); if (key === 'y' || e.shiftKey) redo(); else undo(); return; }
+  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#rateDlg').classList.contains('open')) rateLater(); if (wires.sel) wires.select(null); }
+  if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (key === '1') setView('kit'); if (key === '2') setView('both'); if (key === '3') setView('scope');
+  if (key === 'f') toggleFull();
 });
 // keep the browser itself from zooming with Ctrl +/-; map them to the bench
 window.addEventListener('keydown', e => { if (e.ctrlKey && ['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); if (e.key === '0') setView('both'); else zoomAt({ clientX: innerWidth / 2, clientY: innerHeight / 2 }, e.key === '-' ? 1.25 : 0.8); } });

@@ -1,2 +1,4 @@
-- **Rating goes straight to the developer:** the rating (stars and an optional comment) is now sent from inside the program in one tap, with no WhatsApp or email to open and without your name or email. Without a connection it says so and lets you try again.
-- **التقييم يصل مباشرة:** يُرسَل التقييم (النجوم وتعليق اختياري) الآن من داخل البرنامج بضغطة واحدة، من غير فتح واتساب أو بريد، ومن غير اسمك أو بريدك. ومن غير إنترنت يخبرك بذلك ويتيح لك المحاولة مرة أخرى.
+- **Dark-mode extensions no longer recolour the program:** with Dark Reader, Night Eye or other dark-mode browser extensions, or Chrome's automatic dark theme, the kit, the scope and the leads keep their real colours and every label stays readable.
+- **إضافات الوضع الداكن لم تعد تغيّر ألوان البرنامج:** مع Dark Reader أو Night Eye أو غيرهما من إضافات الوضع الداكن، أو الوضع الداكن التلقائي في Chrome، تبقى ألوان الكيت والسكوب والأسلاك كما هي وتظل كل الكتابات مقروءة.
+- **Ctrl+Z / Ctrl+Y with the Arabic keyboard:** undo and redo (and Ctrl+Shift+Z, Cmd+Z on Mac) now work whatever the keyboard language; the view keys 1, 2, 3 and F too. Esc also closes the update and rating windows.
+- **Ctrl+Z / Ctrl+Y مع لوحة المفاتيح العربية:** التراجع والإعادة (و Ctrl+Shift+Z، و Cmd+Z في ماك) يعملان الآن مهما كانت لغة لوحة المفاتيح، وكذلك مفاتيح العرض 1 و2 و3 و F. ويغلق Esc أيضاً نافذتي التحديث والتقييم.
