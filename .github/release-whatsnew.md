@@ -1,2 +1,2 @@
-- **Ask about something:** a new chat button on the toolbar opens WhatsApp with a first line already written, saying which version you have, so you can ask the developer anything. On the smallest phones it sits in Settings.
-- **اسأل عن أي شيء:** زر محادثة جديد في شريط الأدوات يفتح واتساب ومعه سطر البداية مكتوباً وفيه رقم نسختك، لتسأل المطوّر عن أي شيء. وفي أصغر الهواتف تجده في الإعدادات.
+- **Rating goes straight to the developer:** the rating (stars and an optional comment) is now sent from inside the program in one tap, with no WhatsApp or email to open and without your name or email. Without a connection it says so and lets you try again.
+- **التقييم يصل مباشرة:** يُرسَل التقييم (النجوم وتعليق اختياري) الآن من داخل البرنامج بضغطة واحدة، من غير فتح واتساب أو بريد، ومن غير اسمك أو بريدك. ومن غير إنترنت يخبرك بذلك ويتيح لك المحاولة مرة أخرى.

@@ -660,7 +660,7 @@ $('#updDlg').addEventListener('pointerdown', e => { if (e.target.id === 'updDlg'
 // ---------- rating (asked once, on the 4th use; "Later" asks again 5 uses later; "No, thanks" never) ----------
 // the rating goes to a Google Form, whose answers fill a Google Sheet. RATE_FORM is the form's "pre-filled link" with these
 // sample answers, in this order: stars 5, comment test, version 1, device pc, language ar, uses 4 (the sample values say which entry is which)
-const RATE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdTESTFORMID/viewform?usp=pp_url&entry.111=5&entry.222=test&entry.333=1&entry.444=pc&entry.555=ar&entry.666=4';
+const RATE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeJbw1cQAFIRW712vRj_s5SoxLTkxD_qFXH6LWmdQ0-i-AyIA/viewform?usp=pp_url&entry.1473895044=5&entry.511746603=test&entry.326216539=1&entry.1775564216=pc&entry.373813526=ar&entry.1860633067=4';
 function rateFields() {
   try {
     const u = new window.URL(RATE_FORM), by = {}; for (const [k, v] of u.searchParams) if (k.startsWith('entry.')) by[v] = k;

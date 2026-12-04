@@ -632,8 +632,8 @@ T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour 
   ok(!s.open && s.rate === 'done', 'sent and closed ' + JSON.stringify(s)); eq(posts.length, 1, 'one answer sent');
   ok(/\/forms\/d\/e\/[^/]+\/formResponse$/.test(posts[0].url) && posts[0].method === 'POST', 'posted to the form ' + posts[0].url);
   const sent = Object.fromEntries(new URLSearchParams(posts[0].body));
-  eq([sent['entry.111'], sent['entry.222'], sent['entry.555'], sent['entry.666']], ['5', 'Very useful for the lab', 'en', '4'], 'answers in the right questions');
-  ok(sent['entry.333'] === require('../../package.json').version && /browser/.test(sent['entry.444']), 'version and device ' + JSON.stringify(sent));
+  eq([sent['entry.1473895044'], sent['entry.511746603'], sent['entry.373813526'], sent['entry.1860633067']], ['5', 'Very useful for the lab', 'en', '4'], 'answers in the right questions');
+  ok(sent['entry.326216539'] === require('../../package.json').version && /browser/.test(sent['entry.1775564216']), 'version and device ' + JSON.stringify(sent));
   ok(/sent/.test(await p.textContent('#toast')), 'thank-you note');
   await reopenAfter(10); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'never again once sent');
   // Later → 5 uses later
