@@ -594,6 +594,14 @@ function copyText(txt, msg) {
   const old = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { } ta.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old();
 }
+// ---------- Ask about something: WhatsApp with a first line that says which version ----------
+function openAsk() {
+  closeMenus(); $('#settings').classList.remove('open');
+  const msg = t('askMsg').replace('{v}', APP_VERSION) + '\n';
+  if (!openLink(`https://wa.me/${BUG_PHONE}?text=${encodeURIComponent(msg)}`)) toast(t('askBlocked'), 6000);
+}
+$('#btnAsk').onclick = openAsk; $('#askMi').onclick = openAsk;
+
 // ---------- check for updates (Settings) ----------
 // Desktop: asks the installed program's updater (Windows downloads it and asks to restart; macOS opens the download page).
 // Web: compares with the copy now on the website (its sw.js carries the version) and reloads into it; the wiring is kept.

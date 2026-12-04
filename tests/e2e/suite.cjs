@@ -595,6 +595,19 @@ T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and
   await ctx.close();
 });
 
+T('AK01', 'Workspace', 'Ask about something: the chat button opens WhatsApp with a first line naming the version (English and Arabic); on the smallest phones it moves into Settings', async p => {
+  const v = require('../../package.json').version;
+  await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
+  ok(await p.isVisible('#btnAsk'), 'on the toolbar'); ok(/Ask about something/.test(await p.getAttribute('#btnAsk', 'aria-label') || ''), 'named for screen readers');
+  await p.click('#btnAsk'); let u = await p.evaluate(() => window.__opened.pop());
+  ok(u.startsWith('https://wa.me/201019876314?text='), 'WhatsApp, the developer'); eq(decodeURIComponent(u.split('text=')[1]), `Hello, I am contacting you about ETT-101 Simulator, version ${v}.\n`, 'first line, English');
+  await app(p, () => __app.setLang('ar')); await p.click('#btnAsk'); u = await p.evaluate(() => window.__opened.pop());
+  eq(decodeURIComponent(u.split('text=')[1]), `مرحباً، بكلمك بخصوص برنامج ETT-101 Simulator، النسخة ${v}.\n`, 'first line, Arabic');
+  const q = await phone(p, 'iPhone SE landscape', 'en'); await q.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
+  ok(!(await q.isVisible('#btnAsk')), 'smallest phone: not on the toolbar'); await q.tap('#btnSettings'); ok(await q.isVisible('#askMi'), 'in Settings instead');
+  await q.tap('#askMi'); ok((await q.evaluate(() => window.__opened.pop()) || '').includes('version%20' + v), 'works from Settings'); await q.ctxDone();
+});
+
 T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour do not count, waits while something is open, stars by keyboard, optional comment, sends on WhatsApp once; Later = 5 uses later; No thanks = never; Settings entry any time', async p => {
   const st = () => p.evaluate(() => ({ open: document.getElementById('rateDlg').classList.contains('open'), uses: __app.rate.uses(), rate: localStorage.getItem('ett.rate'), next: localStorage.getItem('ett.rateNext') }));
   const reopenAfter = async (uses) => { await p.evaluate(u => { localStorage.setItem('ett.uses', String(u)); localStorage.setItem('ett.usedAt', String(Date.now() - 2 * 3600e3)); }, uses); await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(200); };
