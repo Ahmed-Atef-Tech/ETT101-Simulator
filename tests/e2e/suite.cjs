@@ -554,6 +554,78 @@ T('MB08', 'Phone', 'Narrow landscape phones: the folded lead-colour list opens f
   }
 });
 
+// ================================================================== check for updates, rating
+T('UP01', 'Workspace', 'Check for updates (Settings): newer, latest, offline and retry; desktop answers (downloading, ready → restart, macOS → download page, no updater → GitHub); web copy reloads into the newer version', async p => {
+  const ver = await p.evaluate(() => document.title.match(/\d+\.\d+\.\d+/) ? document.title.match(/\d+\.\d+\.\d+/)[0] : null) || require('../../package.json').version;
+  const run = async () => { await p.click('#btnSettings'); await p.click('#btnUpd'); await p.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy')); return p.evaluate(() => ({ open: document.getElementById('updDlg').classList.contains('open'), msg: document.getElementById('updMsg').textContent, note: document.getElementById('updNote').textContent, go: document.getElementById('updGo').hidden ? null : document.getElementById('updGo').textContent })); };
+  let api = { tag_name: 'v99.0.0' };
+  await p.route('https://api.github.com/**', r => api ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(api) }) : r.abort());
+  let r = await run(); ok(r.open && /99\.0\.0/.test(r.msg) && r.go === 'Open the download page', 'newer on GitHub ' + JSON.stringify(r));
+  await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
+  await p.click('#updGo'); eq(await p.evaluate(() => window.__opened[0]), 'https://ahmed-atef-tech.github.io/ETT101-Simulator/', 'opens the download page');
+  await p.click('#updClose'); ok(!(await p.evaluate(() => document.getElementById('updDlg').classList.contains('open'))), 'Close closes');
+  api = { tag_name: 'v' + require('../../package.json').version }; r = await run(); ok(/latest version/.test(r.msg) && !r.go, 'same version: latest ' + JSON.stringify(r)); await p.keyboard.press('Escape'); await p.click('#updX');
+  api = null; r = await run(); ok(/no connection/.test(r.msg) && r.go === 'Try again', 'offline ' + JSON.stringify(r));
+  api = { tag_name: 'v0.1.0' }; await p.click('#updGo'); await p.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy')); ok(/latest version/.test(await p.textContent('#updMsg')), 'Try again works; an older release is not "new"'); await p.click('#updX');
+  await p.context().close();
+  // the installed desktop program: the page asks its updater
+  for (const [state, expect] of [['latest', /latest version/], ['downloading', /installs by itself when you close/], ['ready', /downloaded and is ready/], ['mac', /drag it to Applications/], ['error', /no connection/], ['nohandler', /99\.0\.0/]]) {
+    const q = await open({ init: `window.ett = { version: '1.0.0', links: {}, calls: [], openExternal: u => window.ett.calls.push('open ' + u), installUpdate: () => window.ett.calls.push('install'),
+      checkUpdate: async () => { if ('${state}' === 'nohandler') throw new Error('No handler registered'); return { state: '${state}', version: '${state}' === 'latest' ? '1.0.0' : '1.2.0', message: 'net::ERR' }; } };` });
+    await q.route('https://api.github.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"tag_name":"v99.0.0"}' }));
+    await q.click('#btnSettings'); await q.click('#btnUpd'); await q.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy'));
+    const txt = await q.evaluate(() => document.getElementById('updMsg').textContent + ' ' + document.getElementById('updNote').textContent);
+    ok(expect.test(txt), `${state}: ${txt}`);
+    if (state === 'ready') { await q.click('#updGo'); eq(await q.evaluate(() => window.ett.calls), ['install'], 'Restart now installs'); }
+    if (state === 'mac') { await q.click('#updGo'); eq(await q.evaluate(() => window.ett.calls), ['open https://ahmed-atef-tech.github.io/ETT101-Simulator/'], 'macOS opens the download page'); }
+    await q.context().close();
+  }
+  // the web copy: the website now has a newer sw.js → "Update now" reloads (wiring kept through the autosave)
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), w = await ctx.newPage(); let swVer = require('../../package.json').version;
+  const dir = path.resolve(__dirname, '../../dist/web');
+  await w.route('https://ett.test/**', r => { const f = new (require('url').URL)(r.request().url()).pathname.replace(/^\/$/, '/index.html'); if (f === '/sw.js') return r.fulfill({ status: 200, contentType: 'text/javascript', body: `const CACHE = 'ett101-${swVer}';` }); const fp = path.join(dir, f); return fs.existsSync(fp) ? r.fulfill({ path: fp }) : r.fulfill({ status: 404 }); });
+  await w.goto('https://ett.test/index.html'); await w.waitForFunction(() => window.__app);
+  await w.evaluate(() => { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); }); await w.reload(); await w.waitForFunction(() => window.__app);
+  const wired = await w.evaluate(() => { const k = Object.keys(__app.setups)[0]; __app.restore(__app.setups[k]); return JSON.stringify(__app.sim.leads.map(l => [l.a, l.b])); }); ok(wired.length > 10, 'a setup on the kit');
+  const wrun = async () => { await w.click('#btnSettings'); await w.click('#btnUpd'); await w.waitForFunction(() => !document.getElementById('updMsg').classList.contains('busy')); return w.evaluate(() => [document.getElementById('updMsg').textContent, document.getElementById('updGo').hidden ? null : document.getElementById('updGo').textContent]); };
+  let wr = await wrun(); ok(/latest version/.test(wr[0]) && !wr[1], 'web, same version ' + wr);
+  await w.click('#updX'); swVer = '99.1.0'; wr = await wrun(); ok(/99\.1\.0/.test(wr[0]) && wr[1] === 'Update now', 'web, newer on the site ' + wr);
+  await w.evaluate(() => window.__before = 1); await Promise.all([w.waitForNavigation(), w.click('#updGo')]); await w.waitForFunction(() => window.__app);
+  ok(!(await w.evaluate(() => window.__before)), 'reloaded'); eq(await w.evaluate(() => JSON.stringify(__app.sim.leads.map(l => [l.a, l.b]))), wired, 'wiring kept');
+  await ctx.close();
+});
+
+T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour do not count, waits while something is open, stars by keyboard, optional comment, sends on WhatsApp once; Later = 5 uses later; No thanks = never; Settings entry any time', async p => {
+  const st = () => p.evaluate(() => ({ open: document.getElementById('rateDlg').classList.contains('open'), uses: __app.rate.uses(), rate: localStorage.getItem('ett.rate'), next: localStorage.getItem('ett.rateNext') }));
+  const reopenAfter = async (uses) => { await p.evaluate(u => { localStorage.setItem('ett.uses', String(u)); localStorage.setItem('ett.usedAt', String(Date.now() - 2 * 3600e3)); }, uses); await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(200); };
+  eq((await st()).uses, 1, 'first use counted'); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'not on the 1st use');
+  await p.reload(); await p.waitForFunction(() => window.__app); eq((await st()).uses, 1, 'a reload within the hour is not another use');
+  await reopenAfter(2); eq((await st()).uses, 3, 'a later opening counts'); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'not on the 3rd');
+  await reopenAfter(3); eq((await st()).uses, 4, '4th use');
+  await p.click('#btnSettings'); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'waits while Settings is open'); await p.keyboard.press('Escape'); await p.mouse.click(700, 450);
+  await p.evaluate(() => __app.rate.maybe()); let s = await st(); ok(s.open, 'asked on the 4th use');
+  // no stars yet → asks for them; keyboard picks; the comment label follows the stars
+  await p.click('#rateForm .send'); ok(/stars first/.test(await p.textContent('#rateErr')), 'needs stars');
+  await p.focus('#rateStars button[data-n="1"]'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+  eq(await p.evaluate(() => [...document.querySelectorAll('#rateStars button.on')].length), 3, 'arrows pick 3 stars'); ok(/improve/.test(await p.textContent('#rateTxtL')), 'low rating asks what to improve');
+  await p.click('#rateStars button[data-n="5"]'); ok(/add/.test(await p.textContent('#rateTxtL')), 'high rating: anything to add');
+  await p.fill('#rateTxt', 'Very useful for the lab'); await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
+  await p.click('#rateForm .send'); s = await st(); ok(!s.open && s.rate === 'done', 'sent and closed ' + JSON.stringify(s));
+  const msg = decodeURIComponent((await p.evaluate(() => window.__opened[0])).split('text=')[1]); ok(/^★★★★★  5\/5 — ETT-101 Simulator v/.test(msg) && /Very useful for the lab/.test(msg) && /4 uses/.test(msg), 'WhatsApp message ' + msg);
+  await reopenAfter(10); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'never again once sent');
+  // Later → 5 uses later
+  await p.evaluate(() => { localStorage.removeItem('ett.rate'); localStorage.removeItem('ett.rateNext'); }); await reopenAfter(3); await p.evaluate(() => __app.rate.maybe());
+  ok((await st()).open, 'asked'); await p.click('#rateLater'); s = await st(); ok(!s.open && s.next === '9', 'Later → asks at use 9 ' + JSON.stringify(s));
+  await reopenAfter(7); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'not at use 8');
+  await reopenAfter(8); await p.evaluate(() => __app.rate.maybe()); ok((await st()).open, 'again at use 9');
+  await p.click('#rateNever'); s = await st(); ok(!s.open && s.rate === 'never', 'No thanks');
+  await reopenAfter(30); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'never after No thanks');
+  await p.click('#btnSettings'); await p.click('#btnRate'); ok((await st()).open, 'Settings → Rate the program opens it any time'); await p.keyboard.press('Escape'); await p.click('#rateX');
+  // Arabic
+  await app(p, () => __app.setLang('ar')); await p.click('#btnSettings'); await p.click('#btnRate');
+  eq(await p.textContent('#rateTitle'), 'ما رأيك في البرنامج؟', 'Arabic title'); eq((await p.getAttribute('#rateStars button[data-n="4"]', 'aria-label')).replace(/[\u2066\u2069]/g, ''), '4 من 5', 'Arabic star labels'); await p.click('#rateX');
+});
+
 // ================================================================== the remembrance message
 T('RM01', 'Workspace', 'Remembrance message: once, before the notice and the guide (also for those who had the program before), keys blocked, fonts and picture embedded, English lines in English only, fits phones', async p => {
   const st = q => q.evaluate(() => { const r = document.getElementById('remember'); return { on: !!r, modal: document.getElementById('modal').classList.contains('open'), tour: __app.tour.open(), en: r ? r.querySelectorAll('.en').length : -1 }; });

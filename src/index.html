@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; font-src data:; media-src 'self' blob: mediastream:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; font-src data:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://api.github.com">
 <title>Telecoms-Trainer 101 Simulator (unofficial)</title>
 <style>
 /*FONTS*/
@@ -389,6 +389,28 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 @media (max-width: 760px) { .rbody { grid-template-columns: 1fr; } .rtoc { display: none; } .lrow { grid-template-columns: 1fr auto; } .lpart, .lgo { display: none; } }
 @media (max-width: 1150px) { .leads .lbl, .brand .sub { display: none; } }
 
+/* ---------- check for updates, rating ---------- */
+.dlg.small2 { width: min(440px, calc(100vw - 32px)); }
+.updMsg { font-size: 15.5px; line-height: 1.6; margin: 10px 0 4px; min-height: 1.6em; }
+.updMsg.busy::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px; border: 2px solid #9aa3a7; border-top-color: var(--ink); border-radius: 50%; animation: updSpin .8s linear infinite; }
+@keyframes updSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .updMsg.busy::before { animation: none; } }
+.fnote { font-size: 13.5px; line-height: 1.5; color: #4a5458; margin: 4px 0 0; } .fnote:empty { display: none; }
+.dlg .mfoot { gap: 8px; flex-wrap: wrap; }
+.stars { display: flex; gap: 4px; justify-content: center; margin: 12px 0 0; }
+.stars button { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; color: #b8bec1; border-radius: 6px; }
+.stars button svg { width: 38px; height: 38px; display: block; margin: auto; }
+.stars button.on { color: #e0a100; }
+.stars button:hover { color: #f0b72a; } .stars:hover button:hover ~ button { color: #b8bec1; }
+.stars button:focus-visible { outline: 2px solid var(--probe); outline-offset: 1px; }
+.rateLater { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dlg .link { background: none; border: 0; padding: 4px 2px; color: #4a5458; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
+@media (max-height: 480px) { /* short screens (phones on their side): the rating fits without scrolling */
+  #rateDlg .dlg { padding: 10px 18px 12px; } #rateDlg .sheetHead h2 { font-size: 18px; } #rateDlg .fnote { display: none; }
+  #rateDlg .stars { margin-top: 4px; } #rateDlg .stars button { width: 42px; height: 40px; } #rateDlg .stars button svg { width: 32px; height: 32px; }
+  #rateDlg .ferr { min-height: 0; } #rateDlg .fl { margin: 2px 0 4px; font-size: 14px; } #rateDlg textarea { height: 52px; min-height: 40px; font-size: 14px; }
+  #rateDlg .mfoot { margin-top: 8px; padding-top: 8px; }
+}
 /* ---------- welcome guide ---------- */
 #tour { position: fixed; inset: 0; z-index: 60; }
 #tour .tourDim { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
@@ -476,6 +498,8 @@ html[lang="ar"] #tour .tourCard p { line-height: 1.85; }
   <button class="mi" id="btnScopeHelp" data-t="scopeHelp"></button>
   <button class="mi" id="btnTour" data-t="tourAgain"></button>
   <button class="mi" id="btnAbout" data-t="about"></button>
+  <button class="mi" id="btnUpd" data-t="updCheck"></button>
+  <button class="mi" id="btnRate" data-t="rateMi"></button>
   <div class="small" data-t="zoomHint"></div>
 </div>
 <div id="modal"><article id="modalBox" class="sheet"><div class="sheetHead"><h2 id="modalTitle" dir="ltr"></h2><button class="x" id="modalX" aria-label="Close">✕</button></div><div id="modalBody"></div>
@@ -490,6 +514,19 @@ html[lang="ar"] #tour .tourCard p { line-height: 1.85; }
   <div class="bugFallback" id="bugFallback" aria-live="polite"><span data-t="bugBlocked"></span> <b dir="ltr">+20 101 987 6314</b>
     <div class="row2"><a id="bugLink" href="#" target="_blank" rel="noopener" data-t="bugOpenLink"></a><button type="button" id="bugCopy" data-t="bugCopy"></button></div></div>
   <div class="mfoot"><span></span><button class="send" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.9 9.9 0 1 1 12 21.8zm8.4-18.3A11.8 11.8 0 0 0 .2 11.9c0 2.1.5 4.1 1.6 5.9L.1 24l6.3-1.7a11.9 11.9 0 0 0 5.7 1.4A11.9 11.9 0 0 0 20.4 3.5z"/></svg><span data-t="bugSend"></span></button></div>
+</form></div>
+<div id="updDlg" class="dlgWrap" role="dialog" aria-modal="true" aria-labelledby="updTitle"><div class="sheet dlg small2">
+  <div class="sheetHead"><h2 id="updTitle" data-t="updCheck"></h2><button class="x" type="button" id="updX" aria-label="Close">✕</button></div>
+  <p id="updMsg" class="updMsg" aria-live="polite"></p><p id="updNote" class="fnote"></p>
+  <div class="mfoot"><button type="button" class="video" id="updClose" data-t="close"></button><button type="button" class="send" id="updGo" hidden></button></div>
+</div></div>
+<div id="rateDlg" class="dlgWrap" role="dialog" aria-modal="true" aria-labelledby="rateTitle"><form class="sheet dlg small2" id="rateForm">
+  <div class="sheetHead"><h2 id="rateTitle" data-t="rateTitle"></h2><button class="x" type="button" id="rateX" aria-label="Close">✕</button></div>
+  <p class="fnote" data-t="rateLead"></p>
+  <div class="stars" id="rateStars" role="radiogroup" aria-labelledby="rateTitle" dir="ltr"></div><p class="ferr" id="rateErr" aria-live="polite"></p>
+  <label class="fl" for="rateTxt" id="rateTxtL"></label><textarea id="rateTxt" rows="3" maxlength="800"></textarea>
+  <p class="fnote" data-t="rateNote"></p>
+  <div class="mfoot rateFoot"><span class="rateLater"><button type="button" class="video" id="rateLater" data-t="rateLater"></button><button type="button" class="link" id="rateNever" data-t="rateNever"></button></span><button class="send" type="submit"><span data-t="rateSend"></span></button></div>
 </form></div>
 <div id="tip"></div><div id="toast"></div>
 <script type="module" src="./main.js"></script>

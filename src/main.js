@@ -594,6 +594,104 @@ function copyText(txt, msg) {
   const old = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { } ta.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old();
 }
+// ---------- check for updates (Settings) ----------
+// Desktop: asks the installed program's updater (Windows downloads it and asks to restart; macOS opens the download page).
+// Web: compares with the copy now on the website (its sw.js carries the version) and reloads into it; the wiring is kept.
+const DOWNLOAD_PAGE = 'https://ahmed-atef-tech.github.io/ETT101-Simulator/';
+const verNewer = (a, b) => { const p = v => String(v).split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const fmt = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, n) => o[n] == null ? m : '\u2066' + o[n] + '\u2069'); // numbers kept left-to-right inside Arabic
+async function latestVersion() {
+  // the web copy: whatever the website serves right now; anywhere else: the newest release on GitHub
+  if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+    const r = await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status);
+    const m = /ett101-(\d+\.\d+\.\d+)/.exec(await r.text()); if (m) return { version: m[1], web: true };
+  }
+  const r = await fetch('https://api.github.com/repos/Ahmed-Atef-Tech/ETT101-Simulator/releases/latest', { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+  if (!r.ok) throw new Error('http ' + r.status);
+  return { version: String((await r.json()).tag_name || '').replace(/^v/, ''), web: false };
+}
+let updBusy = false;
+function updShow(msg, { busy = false, note = '', go = null } = {}) {
+  const m = $('#updMsg'); m.textContent = msg; m.classList.toggle('busy', busy); $('#updNote').textContent = note;
+  const b = $('#updGo'); b.hidden = !go; if (go) { b.textContent = go.label; b.onclick = go.run; }
+}
+function closeUpd() { $('#updDlg').classList.remove('open'); }
+async function checkUpdates() {
+  closeMenus(); $('#settings').classList.remove('open'); $('#updDlg').classList.add('open');
+  if (updBusy) return; updBusy = true;
+  updShow(t('updChecking'), { busy: true }); setTimeout(() => $('#updClose').focus(), 30);
+  const again = { label: t('updAgain'), run: () => checkUpdates() };
+  try {
+    let res = null;
+    if (window.ett && window.ett.checkUpdate) { try { res = await window.ett.checkUpdate(); } catch (e) { res = null; } } // not the installed program: check GitHub below
+    if (res && res.state === 'error') throw new Error(res.message);
+    if (res) {
+      if (res.state === 'latest') updShow(fmt('updLatest', { v: APP_VERSION }));
+      else if (res.state === 'downloading') updShow(fmt('updNew', { n: res.version, v: APP_VERSION }), { note: t('updDownloading') });
+      else if (res.state === 'ready') updShow(fmt('updReady', { n: res.version }), { go: { label: t('updRestart'), run: () => { try { localStorage.setItem('ett.autosave', JSON.stringify(snapshot())); } catch (e) { } window.ett.installUpdate(); } } });
+      else if (res.state === 'mac') updShow(fmt('updNew', { n: res.version, v: APP_VERSION }), { note: t('updMacNote'), go: { label: t('updOpenPage'), run: () => openLink(DOWNLOAD_PAGE) } });
+    } else {
+      const l = await latestVersion();
+      if (!l.version || !verNewer(l.version, APP_VERSION)) updShow(fmt('updLatest', { v: APP_VERSION }));
+      else if (l.web) updShow(fmt('updNew', { n: l.version, v: APP_VERSION }), { note: t('updWebNote'), go: { label: t('updWebGo'), run: reloadNewest } });
+      else updShow(fmt('updNew', { n: l.version, v: APP_VERSION }), { go: { label: t('updOpenPage'), run: () => openLink(DOWNLOAD_PAGE) } });
+    }
+  } catch (e) { updShow(t('updOffline'), { go: again }); }
+  updBusy = false;
+}
+async function reloadNewest() {
+  updShow(t('updChecking'), { busy: true });
+  try { localStorage.setItem('ett.autosave', JSON.stringify(snapshot())); } catch (e) { }
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) { }
+  try { await Promise.all(['./', './index.html'].map(u => fetch(u, { cache: 'reload' }))); } catch (e) { } // skip the browser's own short-term copy
+  location.reload();
+}
+$('#btnUpd').onclick = checkUpdates; $('#updX').onclick = closeUpd; $('#updClose').onclick = closeUpd;
+$('#updDlg').addEventListener('pointerdown', e => { if (e.target.id === 'updDlg') closeUpd(); });
+
+// ---------- rating (asked once, on the 4th use; "Later" asks again 5 uses later; "No, thanks" never) ----------
+const RATE_AT = 4, RATE_AGAIN = 5, RATE_AFTER_MS = 90 * 1000;
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
+let rateN = 0, uses = 0;
+try { // a "use" = opening the program at least an hour after the last one (reloads in between don't count)
+  uses = parseInt(localStorage.getItem('ett.uses'), 10) || 0; const last = parseInt(localStorage.getItem('ett.usedAt'), 10) || 0;
+  if (Date.now() - last > 60 * 60 * 1000) { uses++; localStorage.setItem('ett.uses', String(uses)); localStorage.setItem('ett.usedAt', String(Date.now())); }
+} catch (e) { }
+function rateStars(n) {
+  rateN = n;
+  document.querySelectorAll('#rateStars button').forEach((b, i) => { b.classList.toggle('on', i < n); b.setAttribute('aria-checked', String(i + 1 === n)); b.tabIndex = (n ? i + 1 === n : i === 0) ? 0 : -1; });
+  $('#rateTxtL').textContent = t(n && n <= 3 ? 'rateLow' : 'rateHigh');
+  if (n) $('#rateErr').textContent = '';
+}
+$('#rateStars').innerHTML = [1, 2, 3, 4, 5].map(i => `<button type="button" role="radio" data-n="${i}">${STAR}</button>`).join('');
+document.querySelectorAll('#rateStars button').forEach(b => {
+  b.onclick = () => rateStars(+b.dataset.n);
+  b.onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = Math.min(5, Math.max(1, (rateN || +b.dataset.n) + d)); /* like a radio group: from the chosen star, or the focused one */ rateStars(n); $(`#rateStars button[data-n="${n}"]`).focus(); };
+});
+function rateLabels() { document.querySelectorAll('#rateStars button').forEach(b => b.setAttribute('aria-label', fmt('rateStar', { n: b.dataset.n }))); }
+function openRate() { closeMenus(); $('#settings').classList.remove('open'); rateLabels(); rateStars(rateN); $('#rateErr').textContent = ''; $('#rateDlg').classList.add('open'); setTimeout(() => $(`#rateStars button[tabindex="0"]`).focus(), 30); }
+function rateLater() { try { localStorage.setItem('ett.rateNext', String(uses + RATE_AGAIN)); } catch (e) { } $('#rateDlg').classList.remove('open'); }
+$('#btnRate').onclick = openRate; $('#rateX').onclick = rateLater; $('#rateLater').onclick = rateLater;
+$('#rateNever').onclick = () => { try { localStorage.setItem('ett.rate', 'never'); } catch (e) { } $('#rateDlg').classList.remove('open'); };
+$('#rateDlg').addEventListener('pointerdown', e => { if (e.target.id === 'rateDlg') rateLater(); });
+$('#rateForm').onsubmit = e => {
+  e.preventDefault();
+  if (!rateN) { $('#rateErr').textContent = t('ratePick'); $(`#rateStars button[tabindex="0"]`).focus(); return; }
+  const txt = $('#rateTxt').value.trim();
+  let msg = `${'★'.repeat(rateN)}${'☆'.repeat(5 - rateN)}  ${rateN}/5 — ETT-101 Simulator v${APP_VERSION}`;
+  if (txt) msg += `\n\n${txt}`;
+  msg += `\n\n(${deviceText()}, ${getLang()}, ${uses} uses)`;
+  const url = `https://wa.me/${BUG_PHONE}?text=${encodeURIComponent(msg)}`;
+  if (openLink(url)) { try { localStorage.setItem('ett.rate', 'done'); } catch (e) { } $('#rateTxt').value = ''; $('#rateDlg').classList.remove('open'); toast(t('rateThanks'), 2600); }
+  else { $('#rateErr').textContent = t('bugBlocked') + ' +20 101 987 6314'; copyText(msg); }
+};
+// ask only when nothing else is open and the person is not in the middle of something
+let rateDown = false; addEventListener('pointerdown', () => rateDown = true, true); addEventListener('pointerup', () => rateDown = false, true); addEventListener('pointercancel', () => rateDown = false, true);
+function rateDue() { try { const st = localStorage.getItem('ett.rate'); if (st === 'done' || st === 'never') return false; return uses >= Math.max(RATE_AT, parseInt(localStorage.getItem('ett.rateNext'), 10) || 0); } catch (e) { return false; } }
+function rateBusy() { return document.hidden || rateDown || !!document.getElementById('remember') || tourOpen() || !!document.querySelector('#modal.open, .dlgWrap.open, #settings.open, .ctx'); }
+function maybeRate() { if (!rateDue()) return; if (rateBusy()) { setTimeout(maybeRate, 10000); return; } openRate(); }
+setTimeout(maybeRate, RATE_AFTER_MS);
+
 // ---------- share the setup as a link ----------
 // The link carries the wiring, the knobs and the scope settings (only what differs from a fresh kit), compressed, after
 // the '#' so it never reaches a server. Anyone who opens it gets the same setup, on any device.
@@ -719,4 +817,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__sim = sim; window.__perf = () => loadAvg; window.__fps = () => ({ fps: 1000 / msAvg, scopeEvery });
-window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour }, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };
+window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };

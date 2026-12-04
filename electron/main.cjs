@@ -47,10 +47,26 @@ function setupUpdates() {
   autoUpdater.autoDownload = !IS_MAC;
   autoUpdater.autoInstallOnAppQuit = !IS_MAC;
   const told = new Set();
+  let manual = false, ready = null;
+  // the Settings button "Check for updates": answers { state, version } to the page
+  //   latest | downloading (Windows: it downloads, then asks to restart) | ready | mac (open the download page) | error
+  const newer = (a, b) => { const p = v => String(v).split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  ipcMain.handle('ett:checkUpdate', async () => {
+    if (ready) return { state: 'ready', version: ready };
+    manual = true;
+    try {
+      const r = await autoUpdater.checkForUpdates();
+      const v = r && r.updateInfo && r.updateInfo.version;
+      if (!v || !newer(v, app.getVersion())) return { state: 'latest', version: app.getVersion() };
+      return { state: IS_MAC ? 'mac' : ready ? 'ready' : 'downloading', version: v };
+    } catch (e) { return { state: 'error', message: String(e && e.message || e) }; }
+    finally { manual = false; }
+  });
+  ipcMain.handle('ett:installUpdate', () => { if (ready) setImmediate(() => autoUpdater.quitAndInstall(true, true)); });
   const ask = (opts) => dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'info', defaultId: 0, cancelId: 1, noLink: true, ...opts });
 
   autoUpdater.on('update-available', async info => {
-    if (!IS_MAC || told.has('a' + info.version)) return;
+    if (!IS_MAC || manual || told.has('a' + info.version)) return; // a check from the Settings button answers inside the program
     told.add('a' + info.version);
     const r = await ask({
       title: 'تحديث جديد / Update available',
@@ -62,6 +78,7 @@ function setupUpdates() {
   });
 
   autoUpdater.on('update-downloaded', async info => {
+    ready = info.version;
     if (told.has('d' + info.version)) return;
     told.add('d' + info.version);
     const r = await ask({
