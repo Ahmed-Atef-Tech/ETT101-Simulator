@@ -15,6 +15,7 @@ import { MODULE_INFO, HELP_LINKS, HELP, NOTICE } from './ui/content.js';
 import { SHEETS, SECTIONS } from './ui/sheets.js';
 import SETUPS from 'virtual:setups';
 import { startTour, tourOpen, endTour, tourReframe } from './ui/tour.js';
+import { scopeSteps } from './ui/scopeguide.js';
 import { showRemember, remembered } from './ui/remember.js';
 import { t, tr, trb, bidi, getLang, setLang } from './ui/i18n.js';
 import { initLibrary } from './ui/library.js';
@@ -112,6 +113,11 @@ function focusRect(x, y, w, h, pad = 0.02) {
 }
 const RECTS = { kit: [26, 6, 1192, 996], scope: [scope.X, scope.Y, 1400 * scope.S, 545 * scope.S], both: [VB.x, VB.y, VB.w, VB.h] };
 function setView(m) {
+  if (m === 'scopeGuide') { // the scope with room for the guide's card: below it on tall screens, to its right on short ones
+    const [x, y, w, h] = RECTS.scope, r = svg.getBoundingClientRect();
+    if (r.height < 470 || r.width / r.height > 2.3) focusRect(x, y, w * 1.42, h, 0.015); else focusRect(x, y, w, h * 1.62, 0.015);
+    return;
+  }
   viewMode = m; if (RECTS[m]) lastFit = m; try { localStorage.setItem('ett.view', m); } catch (e) { }
   for (const [id, k] of [['vKit', 'kit'], ['vBoth', 'both'], ['vScope', 'scope']]) $('#' + id).classList.toggle('on', m === k);
   if (RECTS[m]) focusRect(...RECTS[m], m === 'both' ? 0 : 0.015);
@@ -546,8 +552,9 @@ function restore(s, kitOnly = false) {
 const HIST_MAX = 80;
 let hist = [], fut = [], histCur = null, histT = 0;
 const kitKey = () => { const s = snapshot(); return JSON.stringify({ leads: s.leads, probes: s.probes, probeBend: s.probeBend, probeColor: s.probeColor, mods: s.mods, headphones: s.headphones }); };
+let guideBusy = false; // the oscilloscope guide works on a demo wiring: neither undo steps nor the autosave keep it
 function histCommit() {
-  clearTimeout(histT); if (histCur === null) return; const k = kitKey(); if (k === histCur) return;
+  clearTimeout(histT); if (histCur === null || guideBusy) return; const k = kitKey(); if (k === histCur) return;
   hist.push(histCur); if (hist.length > HIST_MAX) hist.shift(); fut = []; histCur = k; histButtons();
 }
 function histLater() { clearTimeout(histT); histT = setTimeout(histCommit, 400); } // a knob turn is one step, not one per pixel
@@ -805,7 +812,7 @@ function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); re
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 function saveImage(cv) { cv.toBlob(b => download(b, `scope-${stamp()}.png`)); toast(t('savedImage')); }
 function toast(msg, ms = 1800) { const d = $('#toast'); d.textContent = msg; d.classList.add('show'); clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('show'), ms); }
-setInterval(() => { try { localStorage.setItem('ett.autosave', JSON.stringify(snapshot())); } catch (e) { } }, 3000);
+setInterval(() => { if (guideBusy) return; try { localStorage.setItem('ett.autosave', JSON.stringify(snapshot())); } catch (e) { } }, 3000);
 try { const a = localStorage.getItem('ett.autosave'); if (a) restore(JSON.parse(a)); } catch (e) { }
 histCur = kitKey(); hist = []; fut = []; histButtons(); // history starts at what was on the kit when the app opened
 $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
@@ -850,6 +857,15 @@ function runTour() {
   startTour(() => { try { localStorage.setItem('ett.tour', '1'); } catch (e) { } setView(back); }, { view: tourView });
 }
 $('#btnTour').onclick = runTour;
+// the oscilloscope guide: a demo wiring (CH1 on the 2 kHz sine; CH2 on the 2 kHz square for its own step), then everything put back
+function runScopeGuide() {
+  closeMenus(); $('#settings').classList.remove('open'); if (tourOpen()) endTour(false);
+  histCommit(); const before = snapshot(), back = viewMode; guideBusy = true;
+  restore({ v: 2, leads: [], probes: { CH1: 'master.SINE2', CH2: null, EXT: null }, mods: before.mods, scope: JSON.parse(SCOPE_DEFAULT) }, true);
+  Object.assign(scope.st, JSON.parse(SCOPE_DEFAULT)); scope.st.ch.CH2.on = false; scope.hooks.changed();
+  startTour(() => { guideBusy = false; try { restore(before); } catch (e) { } setView(RECTS[back] ? back : 'both'); }, { view: setView, steps: scopeSteps(scope, (ch, sock) => { if (sim.probes[ch] !== sock) wires.setProbe(ch, sock); }), cls: 'sguide', done: 'sgDone' });
+}
+$('#btnScopeGuide').onclick = runScopeGuide;
 function firstStart() { let seen = false, toured = false; try { seen = localStorage.getItem('ett.notice') === '1'; toured = localStorage.getItem('ett.tour') === '1'; localStorage.setItem('ett.notice', '1'); } catch (e) { toured = true; }
   if (!seen) { showAbout(); if (!toured) afterModal = runTour; } else if (!toured) setTimeout(runTour, 500); }
 // before all of that, once (also for those who had the program before): the remembrance message
@@ -878,4 +894,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__sim = sim; window.__perf = () => loadAvg; window.__fps = () => ({ fps: 1000 / msAvg, scopeEvery });
-window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };
+window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour, scope: runScopeGuide }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };

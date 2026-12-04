@@ -57,6 +57,27 @@ const ART = {
   </svg>`,
 };
 
+// ---------------------------------------------------------------- gestures over a control (oscilloscope guide)
+const GEST = {
+  // a curved double arrow that swings round the knob: turn it either way
+  turn: `<svg viewBox="-60 -60 120 120"><defs><marker id="gHead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f2c21b"/></marker></defs>
+    <g class="gSwing"><path d="M -36 -30 A 47 47 0 0 1 36 -30" fill="none" stroke="#f2c21b" stroke-width="7" stroke-linecap="round" marker-start="url(#gHead)" marker-end="url(#gHead)"/></g></svg>`,
+  // a fingertip that taps the key
+  press: `<svg viewBox="-60 -60 120 120"><circle class="gPulse" r="30" fill="none" stroke="#f2c21b" stroke-width="5"/><circle class="gTip" r="13" fill="#f2c21b" fill-opacity=".85" stroke="#fff" stroke-width="3"/></svg>`,
+};
+function placeGesture(st, r, vis) {
+  const gEl = root.querySelector('.tourGest'); if (!st.gesture || !vis) { gEl.style.display = 'none'; return; }
+  const d = Math.max(r.width, r.height) * (st.gesture === 'turn' ? 1.9 : 1.4) + 24;
+  Object.assign(gEl.style, { display: '', left: r.left + r.width / 2 - d / 2 + 'px', top: r.top + r.height / 2 - d / 2 + 'px', width: d + 'px', height: d + 'px' });
+}
+// boxes drawn over parts of the scope screen (its readings live on a canvas): [x, y, w, h] in screen units (800 x 480)
+function placeMarks(st) {
+  const m = root.querySelector('.tourMarks'); m.innerHTML = '';
+  const cv = st.marks && $(st.marksOn || '#scope canvas'), c = cv && cv.getBoundingClientRect(); if (!c || !c.width) return;
+  const kx = c.width / 800, ky = c.height / 480; // the screen is not drawn at exactly 5:3, so each axis has its own scale
+  for (const [x, y, w, h] of st.marks) { const b = document.createElement('i'); Object.assign(b.style, { left: c.left + x * kx - 3 + 'px', top: c.top + y * ky - 3 + 'px', width: w * kx + 6 + 'px', height: h * ky + 6 + 'px' }); m.appendChild(b); }
+}
+
 // ---------------------------------------------------------------- steps
 const STEPS = [
   { art: 'welcome', title: A('Welcome to the Telecoms-Trainer 101 simulator', 'مرحباً بك في محاكي Telecoms-Trainer 101'),
@@ -68,10 +89,10 @@ const STEPS = [
     text: A('Drag from one socket to another to plug in a lead. Double-click a lead to remove it (or click it and press Delete), right-click it to change its colour. Turn a knob by dragging around it or with the mouse wheel.',
       'اسحب من مقبس إلى مقبس آخر لتوصيل سلك. انقر على السلك مرتين لإزالته (أو انقر عليه مرة واضغط Delete)، وانقر بالزر الأيمن لتغيير لونه. أدِر المقبض بالسحب حوله أو بعجلة الفأرة.') },
   { target: '#scope', view: 'scope', art: 'probe', title: A('The oscilloscope', 'راسم الإشارة'),
-    touch: { text: A('Easiest on a phone: hold any socket on the kit for a moment and choose Connect to CH1 or CH2. You can also drag from the CH1 or CH2 socket. The keys and knobs work like the real scope; AUTO sets everything up.',
-      'الأسهل على الهاتف: اضغط مطوّلاً على أي مقبس في الجهاز واختر «توصيل بـ CH1» أو CH2. ويمكنك أيضاً السحب من مقبس CH1 أو CH2. الأزرار والمقابض تعمل مثل الجهاز الحقيقي، والزر AUTO يضبط كل شيء.') },
-    text: A('Drag from the CH1 or CH2 socket to any socket on the kit to see that signal. The keys and knobs work like the real scope; AUTO sets everything up for you.',
-      'اسحب من مقبس CH1 أو CH2 إلى أي مقبس على الجهاز لترى إشارته. الأزرار والمقابض تعمل مثل الجهاز الحقيقي، والزر AUTO يضبط كل شيء تلقائياً.') },
+    touch: { text: A('Easiest on a phone: hold any socket on the kit for a moment and choose Connect to CH1 or CH2. You can also drag from the CH1 or CH2 socket. The keys and knobs work like the real scope; AUTO sets everything up. Settings has a step-by-step oscilloscope guide.',
+      'الأسهل على الهاتف: اضغط مطوّلاً على أي مقبس في الجهاز واختر «توصيل بـ CH1» أو CH2. ويمكنك أيضاً السحب من مقبس CH1 أو CH2. الأزرار والمقابض تعمل مثل الجهاز الحقيقي، والزر AUTO يضبط كل شيء. وفي الإعدادات دليل لراسم الإشارة خطوة بخطوة.') },
+    text: A('Drag from the CH1 or CH2 socket to any socket on the kit to see that signal. The keys and knobs work like the real scope; AUTO sets everything up for you. Settings has a step-by-step oscilloscope guide.',
+      'اسحب من مقبس CH1 أو CH2 إلى أي مقبس على الجهاز لترى إشارته. الأزرار والمقابض تعمل مثل الجهاز الحقيقي، والزر AUTO يضبط كل شيء تلقائياً. وفي الإعدادات دليل لراسم الإشارة خطوة بخطوة.') },
   { art: 'zoom', title: A('Zoom in and out', 'التكبير والتصغير'),
     touch: { art: 'pinch', text: A('Pinch with two fingers to zoom in or out, right where your fingers are. Drag an empty part of the bench with one finger to move around.',
       'باعِد بين إصبعين أو قرّبهما للتكبير والتصغير عند مكان أصابعك تماماً. واسحب بإصبع واحدة في مكان فارغ لتتحرك في المساحة.') },
@@ -97,7 +118,7 @@ const STEPS = [
     text: A('Language, sound, saving and opening your wiring, help, and this guide if you want to see it again.', 'اللغة والصوت وحفظ التوصيلات وفتحها والمساعدة، وهذا الدليل إذا أردت أن تراه مرة أخرى.') },
 ];
 
-let root = null, i = 0, onEnd = null, setView = null;
+let root = null, i = 0, onEnd = null, setView = null, steps = STEPS, stop = null, doneKey = 'tourDone';
 const $ = s => document.querySelector(s);
 const touchUI = window.matchMedia && matchMedia('(pointer: coarse)').matches; // phones and tablets get touch wording
 const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -105,17 +126,19 @@ const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-mo
 // short phone screens: a narrow card beside the part it points at, a wide one when it points at nothing
 const cardW = st => innerHeight < 500 ? (st.target ? Math.min(340, Math.round(innerWidth * 0.46)) : Math.min(540, innerWidth - 24)) : Math.min(400, innerWidth - 32);
 export const tourOpen = () => !!root;
-export function tourReframe() { if (!root) return; if (setView) setView(STEPS[i].view || 'both'); place(); } // after a window resize or the start-up fit
+export function tourReframe() { if (!root) return; if (setView) setView(steps[i].view || 'both'); place(); } // after a window resize or the start-up fit
 export function startTour(done, opts = {}) {
-  endTour(false); onEnd = done; i = 0; setView = opts.view || null;
+  endTour(false); onEnd = done; i = 0; setView = opts.view || null; steps = opts.steps || STEPS; doneKey = opts.done || 'tourDone';
   root = document.createElement('div'); root.id = 'tour'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'tourTitle');
-  root.innerHTML = `<svg class="tourDim" aria-hidden="true"><path class="tourHole" fill-rule="evenodd"/></svg><div class="tourRing"></div><svg class="tourArrow" aria-hidden="true"><defs><marker id="tourHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f2c21b"/></marker></defs><path class="tourLine" fill="none" stroke="#f2c21b" stroke-width="3.5" stroke-linecap="round" marker-end="url(#tourHead)"/></svg><div class="tourCard sheet"></div>`;
+  root.innerHTML = `<svg class="tourDim" aria-hidden="true"><path class="tourHole" fill-rule="evenodd"/></svg><div class="tourRing"></div><svg class="tourArrow" aria-hidden="true"><defs><marker id="tourHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f2c21b"/></marker></defs><path class="tourLine" fill="none" stroke="#f2c21b" stroke-width="3.5" stroke-linecap="round" marker-end="url(#tourHead)"/></svg><div class="tourMarks" aria-hidden="true"></div><div class="tourGest" aria-hidden="true"></div><div class="tourCard sheet"></div>`;
+  if (opts.cls) root.classList.add(opts.cls);
   document.body.appendChild(root);
   window.addEventListener('keydown', onKey, true); window.addEventListener('resize', place);
   show();
 }
 export function endTour(finished = true) {
   if (!root) return;
+  if (stop) { try { stop(); } catch (e) { } stop = null; }
   root.remove(); root = null; window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', place);
   if (finished && onEnd) onEnd();
 }
@@ -128,13 +151,13 @@ function onKey(e) {
   else if (e.key !== 'Enter' && e.key !== ' ') { e.preventDefault(); }
   e.stopPropagation();
 }
-function go(d) { const n = i + d; if (n < 0) return; if (n >= STEPS.length) { endTour(true); return; } i = n; show(); }
+function go(d) { const n = i + d; if (n < 0) return; if (n >= steps.length) { endTour(true); return; } i = n; show(); }
 function show() {
-  const base = STEPS[i], st = touchUI && base.touch ? { ...base, ...base.touch } : base, last = i === STEPS.length - 1, card = root.querySelector('.tourCard');
+  const base = steps[i], st = touchUI && base.touch ? { ...base, ...base.touch } : base, last = i === steps.length - 1, card = root.querySelector('.tourCard');
   card.innerHTML = `${st.art ? ART[st.art] : ''}
     <h2 id="tourTitle">${trb(st.title)}</h2><p>${trb(st.text)}</p>
-    <div class="tourFoot"><button type="button" class="tourSkip">${t('tourSkip')}</button><span class="tourDots" aria-label="${i + 1} / ${STEPS.length}">${STEPS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>
-      <span class="tourNav">${i ? `<button type="button" class="tourBack">${t('tourBack')}</button>` : ''}<button type="button" class="tourNext primary">${t(last ? 'tourDone' : 'tourNext')}</button></span></div>`;
+    <div class="tourFoot"><button type="button" class="tourSkip">${t('tourSkip')}</button><span class="tourDots" aria-label="${i + 1} / ${steps.length}">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>
+      <span class="tourNav">${i ? `<button type="button" class="tourBack">${t('tourBack')}</button>` : ''}<button type="button" class="tourNext primary">${t(last ? doneKey : 'tourNext')}</button></span></div>`;
   card.querySelector('.tourSkip').onclick = () => endTour(true);
   card.querySelector('.tourNext').onclick = () => go(1);
   const b = card.querySelector('.tourBack'); if (b) b.onclick = () => go(-1);
@@ -146,23 +169,38 @@ function show() {
   }
   card.style.width = cardW(st) + 'px';
   if (setView) setView(st.view || 'both'); // each step frames its part of the bench, whatever the zoom was
+  // the oscilloscope guide: a hand gesture over the control, and the control worked live on the real scope
+  root.querySelector('.tourGest').innerHTML = st.gesture ? GEST[st.gesture] : '';
+  root.querySelector('.tourGest').className = 'tourGest' + (st.gesture ? ' g-' + st.gesture : '');
+  if (stop) { try { stop(); } catch (e) { } stop = null; }
+  if (st.demo) stop = st.demo({ still: reduce() }) || null;
   place(); requestAnimationFrame(place); card.querySelector('.tourNext').focus({ preventScroll: true });
 }
 function place() {
   if (!root) return;
-  const st = STEPS[i], card = root.querySelector('.tourCard'), hole = root.querySelector('.tourHole'), ring = root.querySelector('.tourRing'), arrow = root.querySelector('.tourLine');
+  const st = steps[i], card = root.querySelector('.tourCard'), hole = root.querySelector('.tourHole'), ring = root.querySelector('.tourRing'), arrow = root.querySelector('.tourLine');
   const W = innerWidth, H = innerHeight, el = st.target && $(st.target), pad = 8;
   const r = el ? el.getBoundingClientRect() : null, vis = r && r.width > 0 && r.height > 0;
   const tr = vis ? { x: Math.max(4, r.left - pad), y: Math.max(4, r.top - pad), r: Math.min(W - 4, r.right + pad), b: Math.min(H - 4, r.bottom + pad) } : null;
   // dimmed screen with a rounded cut-out over the target
   const rr = (x, y, w, h, k) => `M${x + k} ${y} H${x + w - k} A${k} ${k} 0 0 1 ${x + w} ${y + k} V${y + h - k} A${k} ${k} 0 0 1 ${x + w - k} ${y + h} H${x + k} A${k} ${k} 0 0 1 ${x} ${y + h - k} V${y + k} A${k} ${k} 0 0 1 ${x + k} ${y} Z`;
-  hole.setAttribute('d', `M0 0 H${W} V${H} H0 Z ` + (tr ? rr(tr.x, tr.y, tr.r - tr.x, tr.b - tr.y, 10) : ''));
+  // a step can also leave a whole area undimmed (the guide keeps the scope bright, so its screen can be watched)
+  const ce = st.clear && $(st.clear), cr = ce && ce.getBoundingClientRect(), clr = cr && cr.width ? { x: Math.max(0, cr.left - 4), y: Math.max(0, cr.top - 4), r: Math.min(W, cr.right + 4), b: Math.min(H, cr.bottom + 4) } : null;
+  hole.setAttribute('d', `M0 0 H${W} V${H} H0 Z ` + (clr ? rr(clr.x, clr.y, clr.r - clr.x, clr.b - clr.y, 12) : tr ? rr(tr.x, tr.y, tr.r - tr.x, tr.b - tr.y, 10) : ''));
+  placeGesture(st, r, vis); placeMarks(st);
   hole.dataset.target = tr ? '1' : '';
   ring.style.display = tr ? '' : 'none'; if (tr) Object.assign(ring.style, { left: tr.x + 'px', top: tr.y + 'px', width: tr.r - tr.x + 'px', height: tr.b - tr.y + 'px' });
   // card: centred when there is no target; otherwise in the largest free space beside the target
-  const cw = cardW(st); card.style.width = cw + 'px'; const ch = card.offsetHeight;
+  let cw = cardW(st); card.style.width = cw + 'px'; let ch = card.offsetHeight;
   let x, y;
-  if (!tr) { x = (W - cw) / 2; y = (H - ch) / 2; }
+  const dock = st.dock && $(st.dock), dr = dock && dock.getBoundingClientRect();
+  card.style.maxHeight = '';
+  if (dr && dr.width) { // beside the scope, never over its screen: below it on tall screens, to its right on short ones
+    const below = H - dr.bottom - 12, right = W - dr.right - 12;
+    if (below >= 150 || (below >= 125 && below * W > right * H)) { cw = Math.min(620, W - 32); card.style.width = cw + 'px'; ch = card.offsetHeight; x = Math.max(16, Math.min(W - cw - 16, (dr.left + dr.right) / 2 - cw / 2)); if (ch > H - dr.bottom - 16) { card.style.maxHeight = Math.max(120, H - dr.bottom - 16) + 'px'; ch = card.offsetHeight; } y = Math.max(dr.bottom + 8, H - ch - 12); }
+    else { cw = Math.max(200, Math.min(380, right - 4)); card.style.width = cw + 'px'; /* narrow strips: the card may cover the knobs' side, never the screen */ ch = card.offsetHeight; if (ch > H - 60) { card.style.maxHeight = H - 60 + 'px'; ch = H - 60; } x = Math.min(W - cw - 8, dr.right + 8); y = Math.max(52, Math.min(H - ch - 8, (H - ch) / 2 + 20)); }
+  }
+  else if (!tr) { x = (W - cw) / 2; y = (H - ch) / 2; }
   else {
     const space = { below: H - tr.b - 8, above: tr.y - 52, right: W - tr.r - 8, left: tr.x - 8 }, MIN = 22;
     const gap = room => Math.min(70, room); // the arrow gets up to 70 px; less when space is tight

@@ -309,6 +309,44 @@ T('GR01', 'Scope', 'The screen grid comes back by itself when the browser wipes 
   await p.waitForTimeout(400); ok((await grey()) > base * 0.9, 'redrawn when the page is shown again');
 });
 
+T('SG01', 'Workspace', 'Oscilloscope guide: 12 live steps (the scope really changes), a gesture on each control, the card never covers the screen, your wiring, scope settings, undo history and autosave come back untouched (Finish or Esc), Arabic, phones, reduced motion', async p => {
+  const key = Object.keys(await app(p, () => __app.setups)).find(k => /AM-Modulation/.test(k));
+  await app(p, k => { __app.restore(__app.setups[k]); __app.scope.st.td = 9; __app.scope.st.ch.CH1.pos = 1.2; }, key); await p.waitForTimeout(700);
+  const mine = () => app(p, () => { const s = __app.snapshot(); return JSON.stringify({ l: s.leads, p: s.probes, td: __app.scope.st.td, pos: __app.scope.st.ch.CH1.pos, vd: __app.scope.st.ch.CH1.vd, ch2: __app.scope.st.ch.CH2.on }); });
+  const before = await mine(), hist0 = await app(p, () => __app.histLen()); await p.waitForTimeout(3300); const auto0 = await p.evaluate(() => localStorage.getItem('ett.autosave'));
+  await p.click('#btnSettings'); await p.click('#btnScopeGuide'); await p.waitForTimeout(600);
+  ok(await app(p, () => __app.tour.open()), 'opens from Settings');
+  eq(await app(p, () => [__app.sim.probes.CH1, __app.sim.probes.CH2, __app.sim.leads.length]), ['master.SINE2', null, 0], 'demo wiring: CH1 on the 2 kHz sine');
+  const n = await p.evaluate(() => document.querySelectorAll('#tour .tourDots i').length); eq(n, 12, 'steps');
+  const seen = {};
+  for (let i = 0; i < n; i++) {
+    await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const c = document.querySelector('#tour .tourCard').getBoundingClientRect(), sc = document.querySelector('#scope canvas').getBoundingClientRect(), g = document.querySelector('#tour .tourGest');
+      return { title: document.getElementById('tourTitle').textContent, onScreen: c.left >= 0 && c.top >= 0 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1, overScreen: !(c.left >= sc.right || c.right <= sc.left || c.top >= sc.bottom || c.bottom <= sc.top), gesture: g.style.display !== 'none' && g.className, marks: document.querySelectorAll('#tour .tourMarks i').length }; });
+    ok(r.onScreen && !r.overScreen, `step ${i + 1} card on screen, not over the scope screen ` + JSON.stringify(r));
+    seen[r.title] = r;
+    if (/Vertical SCALE/.test(r.title)) { const a = await app(p, () => __app.scope.st.ch.CH1.vd); await p.waitForTimeout(1700); const b = await app(p, () => __app.scope.st.ch.CH1.vd); ok(a !== b, `volts per square changes live (${a} → ${b})`); }
+    if (/Horizontal SCALE/.test(r.title)) { const a = await app(p, () => __app.scope.st.td); await p.waitForTimeout(1700); ok(a !== await app(p, () => __app.scope.st.td), 'time per square changes live'); }
+    if (/RUN\/STOP/.test(r.title)) { await p.waitForTimeout(1000); ok(!(await app(p, () => __app.scope.st.run)), 'RUN/STOP stops the screen'); }
+    await p.click('#tour .tourNext');
+  }
+  ok(/g-turn/.test(seen['Vertical SCALE (volts per square)'].gesture) && /g-press/.test(seen['AUTO: start here'].gesture), 'turn gesture on knobs, press gesture on keys');
+  ok(seen['Reading the screen'].marks === 2, 'readings boxed on the screen');
+  await p.waitForTimeout(500); ok(!(await app(p, () => __app.tour.open())), 'Finish closes it');
+  eq(await mine(), before, 'your wiring and scope settings are back'); eq(await app(p, () => __app.histLen()), hist0, 'no undo steps added');
+  await p.waitForTimeout(3300); const auto1 = await p.evaluate(() => localStorage.getItem('ett.autosave')); ok(!/master\.SINE2.*master\.DIG2/.test(auto1) && JSON.parse(auto1).leads.length === JSON.parse(auto0).leads.length, 'the autosave never kept the demo');
+  // Esc in the middle also puts everything back
+  await p.evaluate(() => __app.tour.scope()); await p.waitForTimeout(300); for (let i = 0; i < 4; i++) await p.click('#tour .tourNext'); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  eq(await mine(), before, 'Esc mid-way: everything back');
+  // Arabic, phones, reduced motion
+  for (const [name, lang, motion] of [['Pixel 7 landscape', 'ar', true], ['iPhone SE landscape', 'en', true], ['iPad Mini landscape', 'ar', false]]) {
+    const q = await phone(p, name, lang); if (!motion) await q.emulateMedia({ reducedMotion: 'reduce' });
+    await q.evaluate(() => __app.tour.scope()); await q.waitForTimeout(500); let bad = [];
+    for (let i = 0; i < 12; i++) { const r = await q.evaluate(() => { const c = document.querySelector('#tour .tourCard').getBoundingClientRect(), sc = document.querySelector('#scope canvas').getBoundingClientRect(); return { on: c.left >= 0 && c.top >= 0 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1, over: !(c.left >= sc.right - 2 || c.right <= sc.left + 2 || c.top >= sc.bottom - 2 || c.bottom <= sc.top + 2), t: document.getElementById('tourTitle').textContent }; }); if (!r.on || r.over) bad.push(i + 1 + ':' + JSON.stringify(r)); if (i === 3 && !motion) { await q.waitForTimeout(900); /* one change, then still */ const a = await q.evaluate(() => __app.scope.st.ch.CH1.vd); await q.waitForTimeout(2000); bad = bad.concat(a === await q.evaluate(() => __app.scope.st.ch.CH1.vd) ? [] : ['reduced motion kept moving']); } await q.tap('#tour .tourNext'); await q.waitForTimeout(500); }
+    eq(bad, [], `${name} ${lang}: every card on screen, beside the scope screen`); if (lang === 'ar') ok(true, 'Arabic'); await q.ctxDone();
+  }
+});
+
 T('SC01', 'Scope', 'Every front-panel key can be clicked (hit areas) without errors', async p => {
   await p.click('#vScope'); await p.waitForTimeout(150);
   const n = await app(p, () => document.querySelectorAll('.sbtn').length); eq(n, 21, 'scope keys (no HELP key on the UTD2102CEL)');

@@ -423,6 +423,21 @@ html.framed body > :not(#framed) { display: none !important; }
 #tour { position: fixed; inset: 0; z-index: 60; }
 #tour .tourDim { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
 #tour .tourHole { fill: rgba(8, 12, 16, .66); transition: d .32s cubic-bezier(.2,.8,.2,1); }
+/* oscilloscope guide: gesture over the control and boxes over the screen readings */
+#tour .tourGest { position: fixed; pointer-events: none; z-index: 1; }
+#tour .tourGest svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#tour .g-turn .gSwing { transform-origin: 0 0; animation: gSwing 1.7s ease-in-out infinite alternate; }
+@keyframes gSwing { from { transform: rotate(-38deg); } to { transform: rotate(38deg); } }
+#tour .g-press .gTip { animation: gTap 1.4s ease-in-out infinite; transform-origin: 0 0; }
+#tour .g-press .gPulse { animation: gPulse 1.4s ease-out infinite; transform-origin: 0 0; }
+@keyframes gTap { 0%, 100% { transform: translate(18px, 18px) scale(1); } 45% { transform: translate(0, 0) scale(1); } 55% { transform: translate(0, 0) scale(.82); } 70% { transform: translate(0, 0) scale(1); } }
+@keyframes gPulse { 0%, 50% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.5); } }
+#tour .tourMarks i { position: fixed; border: 2.5px dashed #f2c21b; border-radius: 4px; pointer-events: none; box-shadow: 0 0 0 2px rgba(0,0,0,.35); animation: tourPulse 1.6s ease-in-out infinite; }
+#tour.still .tourGest *, #tour.still .tourMarks i { animation: none !important; }
+#tour.still .g-press .gTip { transform: none; }
+#tour.sguide .tourCard p { font-size: 15px; line-height: 1.55; }
+@media (max-height: 520px) { #tour.sguide .tourCard p { font-size: 13.5px; line-height: 1.45; margin: 4px 0 8px; } #tour.sguide .tourCard h2 { font-size: 16px; margin: 0 0 2px; } #tour.sguide .tourCard { padding: 12px 14px; } }
+#tour.sguide .tourCard { overflow-y: auto; overscroll-behavior: contain; }
 #tour .tourRing { position: fixed; border: 3px solid var(--probe); border-radius: 12px; pointer-events: none; transition: all .32s cubic-bezier(.2,.8,.2,1); animation: tourPulse 1.6s ease-in-out infinite; }
 @keyframes tourPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,194,27,.55); } 50% { box-shadow: 0 0 0 9px rgba(242,194,27,0); } }
 #tour .tourArrow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
@@ -507,6 +522,7 @@ html[lang="ar"] #tour .tourCard p { line-height: 1.85; }
   <button class="mi" id="btnHelp" data-t="help"></button>
   <button class="mi" id="btnScopeHelp" data-t="scopeHelp"></button>
   <button class="mi" id="btnTour" data-t="tourAgain"></button>
+  <button class="mi" id="btnScopeGuide" data-t="scopeGuide"></button>
   <button class="mi" id="btnAbout" data-t="about"></button>
   <button class="mi" id="btnUpd" data-t="updCheck"></button>
   <button class="mi" id="btnRate" data-t="rateMi"></button>

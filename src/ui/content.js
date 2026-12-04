@@ -106,7 +106,9 @@ export const HELP = {
 <li><b>Undo / Redo:</b> the arrow buttons at the top (or Ctrl+Z and Ctrl+Y) take back a lead, a probe, a knob turn or a loaded experiment. The scope settings are not changed.</li>
 <li><b>What is on this socket?</b> With Guidance on, a socket's tip names the signal from the way the kit is wired (for example AM signal, DSBSC signal, recovered message) and says what the module does with its inputs.</li>
 <li><b>Check my wiring:</b> in a lab sheet, this button lists what is missing, a lead in the wrong place or an extra one, a probe on the wrong socket and two outputs joined together, and marks the wrong leads in red on the kit.</li>
-<li><b>Share as a link</b> (Settings): makes a link with your leads, knobs and scope settings. Whoever opens it gets the same setup, on a phone or a computer. <b>Open a shared link</b> opens a link pasted from somewhere else.</li></ul>`,
+<li><b>Share as a link</b> (Settings): makes a link with your leads, knobs and scope settings. Whoever opens it gets the same setup, on a phone or a computer. <b>Open a shared link</b> opens a link pasted from somewhere else.</li>
+<li><b>Oscilloscope guide</b> (Settings): the scope's main controls (AUTO, the SCALE and POSITION knobs, trigger LEVEL, CH1/CH2, MEASURE, RUN/STOP) shown step by step, live on a demo signal. Your wiring comes back afterwards.</li>
+<li><b>Oscilloscope guide</b> (Settings): the scope's main controls (AUTO, the SCALE and POSITION knobs, trigger LEVEL, CH1/CH2, MEASURE, RUN/STOP) shown step by step, live on a demo signal. Your wiring comes back afterwards.</li></ul>`,
     appTouch: `<h3>How to use it on a phone or tablet</h3><ul>
 <li><b>Zoom:</b> pinch with two fingers, right where you want to look. Drag an empty part of the bench with one finger to move around. The centre button brings everything back.</li>
 <li><b>Views:</b> Kit, Both and Scope fit that part to the screen. On a phone, Kit and Scope are the easiest.</li>
@@ -144,7 +146,9 @@ export const HELP = {
 <li><b>تراجع وإعادة:</b> زرا الأسهم في الأعلى (أو Ctrl+Z و Ctrl+Y) يلغيان آخر سلك أو مجسّ أو تدوير لمقبض أو تجربة تم تحميلها. ولا يتغيّر ضبط راسم الإشارة.</li>
 <li><b>ما الذي على هذا المقبس؟</b> مع تشغيل الإرشادات يذكر تلميح المقبس اسم الإشارة حسب طريقة التوصيل (مثل إشارة AM أو إشارة DSBSC أو الرسالة المسترجعة)، وما الذي تفعله الوحدة بمدخلاتها.</li>
 <li><b>افحص توصيلي:</b> في ورقة التجربة يعرض هذا الزر ما ينقص، والسلك الموصّل في مكان خطأ أو الزائد، والمجسّ على مقبس خطأ، والمخرجين الموصّلين معاً، ويُظهر الأسلاك الخطأ باللون الأحمر على الجهاز.</li>
-<li><b>مشاركة كرابط</b> (من الإعدادات): يصنع رابطاً فيه أسلاكك والمقابض وضبط راسم الإشارة. ومن يفتحه يحصل على نفس التوصيلات على الهاتف أو الكمبيوتر. و<b>فتح رابط مُشارَك</b> يفتح رابطاً منسوخاً من مكان آخر.</li></ul>`,
+<li><b>مشاركة كرابط</b> (من الإعدادات): يصنع رابطاً فيه أسلاكك والمقابض وضبط راسم الإشارة. ومن يفتحه يحصل على نفس التوصيلات على الهاتف أو الكمبيوتر. و<b>فتح رابط مُشارَك</b> يفتح رابطاً منسوخاً من مكان آخر.</li>
+<li><b>دليل راسم الإشارة</b> (من الإعدادات): أهم أزرار ومقابض السكوب (AUTO ومقابض SCALE وPOSITION ومقبض LEVEL وCH1/CH2 وMEASURE وRUN/STOP) خطوة بخطوة، مباشرةً على إشارة تجريبية. وترجع توصيلاتك بعده كما كانت.</li>
+<li><b>دليل راسم الإشارة</b> (من الإعدادات): أهم أزرار ومقابض السكوب (AUTO ومقابض SCALE وPOSITION ومقبض LEVEL وCH1/CH2 وMEASURE وRUN/STOP) خطوة بخطوة، مباشرةً على إشارة تجريبية. وترجع توصيلاتك بعده كما كانت.</li></ul>`,
     appTouch: `<h3>طريقة الاستخدام على الهاتف أو التابلت</h3><ul>
 <li><b>التكبير:</b> باعِد بين إصبعين أو قرّبهما عند المكان الذي تريد رؤيته. واسحب بإصبع واحدة في مكان فارغ لتتحرك في المساحة. وزر التوسيط يعيد كل شيء إلى مكانه.</li>
 <li><b>طرق العرض:</b> الجهاز وكلاهما وراسم الإشارة تجعل الجزء المطلوب يملأ الشاشة. وعلى الهاتف يكون عرض الجهاز وحده أو راسم الإشارة وحده الأسهل.</li>

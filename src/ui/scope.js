@@ -139,7 +139,8 @@ export class Scope {
   }
 
   button(x, y, label, id, kind) {
-    const g = el('g', { class: 'sbtn', transform: `translate(${x},${y})` }, this.g);
+    const g = el('g', { class: 'sbtn', 'data-key': id, transform: `translate(${x},${y})` }, this.g);
+    this.keyG = this.keyG || {}; this.keyG[id] = { g, x, y };
     let shape;
     if (kind === 'round') { shape = el('circle', { r: 21, fill: 'url(#blueBtn)', stroke: '#244a8a', 'stroke-width': 1.5 }, g); }
     else {
@@ -156,7 +157,7 @@ export class Scope {
     g.addEventListener('pointerleave', () => g.setAttribute('transform', `translate(${x},${y})`));
   }
   knob(x, y, r, id) {
-    const g = el('g', { class: 'sknob', transform: `translate(${x},${y})` }, this.g);
+    const g = el('g', { class: 'sknob', 'data-knob': id, transform: `translate(${x},${y})` }, this.g);
     el('circle', { r: r + 4, fill: '#b9b5ad', stroke: '#8c877f' }, g);
     el('circle', { r, fill: 'url(#knobGrad)', stroke: '#9a958c', 'stroke-width': 1.5 }, g);
     const rot = el('g', {}, g);
@@ -165,6 +166,7 @@ export class Scope {
     el('circle', { r: r + 16, fill: 'transparent' }, g); // generous grab area
     let acc = 0, moved = false, ang = 0, last = null, cx = 0, cy = 0, lastT = 0;
     const turn = n => { const now = performance.now(); const fast = now - lastT < 45 ? 3 : 1; lastT = now; ang += n * 15; rot.setAttribute('transform', `rotate(${ang})`); this.turn(id, n, fast); };
+    this.knobRot = this.knobRot || {}; this.knobRot[id] = n => { ang += n * 15; rot.setAttribute('transform', `rotate(${ang})`); }; // the guide turns knobs too
     const step = 16; // screen px (or 18 deg of rotation) per detent
     const mv = e => {
       const dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy);
@@ -182,6 +184,10 @@ export class Scope {
     g.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); turn(e.deltaY < 0 ? 1 : -1); }, { passive: false });
   }
 
+  // the oscilloscope guide works the controls itself, so the knob is seen to turn and the key to go down
+  vdMax() { return VDIV.length - 1; }
+  spin(id, n, fast = 1) { if (this.knobRot && this.knobRot[id]) this.knobRot[id](n * Math.max(1, Math.min(3, fast))); this.turn(id, n, fast); }
+  tap(id) { const k = this.keyG && this.keyG[id]; if (k) { k.g.setAttribute('transform', `translate(${k.x},${k.y + 1.5})`); setTimeout(() => k.g.setAttribute('transform', `translate(${k.x},${k.y})`), 180); } this.press(id); }
   // ===================================== controls =====================================
   vd(ch) { const c = this.st.ch[ch]; return VDIV[c.vd] * c.fine * PROBES[c.probe]; }       // displayed V/div
   pf(ch) { return PROBES[this.st.ch[ch].probe]; }
