@@ -547,7 +547,7 @@ const library = initLibrary({ restore, toast, hasWork: () => sim.leads.length > 
 const BUG_PHONE = '201019876314';
 const APP_VERSION = (window.ett && window.ett.version) || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '?');
 function deviceText() {
-  const ua = navigator.userAgent, os = /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'Mac' : /Android/i.test(ua) ? 'Android' : /Linux/i.test(ua) ? 'Linux' : 'other';
+  const ua = navigator.userAgent, os = /Windows/i.test(ua) ? 'Windows' : /iPhone|iPad|iPod/i.test(ua) || (/Mac OS X/i.test(ua) && navigator.maxTouchPoints > 1) ? 'iOS' : /Mac OS X/i.test(ua) ? 'Mac' : /Android/i.test(ua) ? 'Android' : /Linux/i.test(ua) ? 'Linux' : 'other';
   return `${os}, ${window.ett ? 'desktop app' : 'browser'}, screen ${screen.width}x${screen.height}`;
 }
 function setupText() {
@@ -658,6 +658,17 @@ $('#btnUpd').onclick = checkUpdates; $('#updX').onclick = closeUpd; $('#updClose
 $('#updDlg').addEventListener('pointerdown', e => { if (e.target.id === 'updDlg') closeUpd(); });
 
 // ---------- rating (asked once, on the 4th use; "Later" asks again 5 uses later; "No, thanks" never) ----------
+// the rating goes to a Google Form, whose answers fill a Google Sheet. RATE_FORM is the form's "pre-filled link" with these
+// sample answers, in this order: stars 5, comment test, version 1, device pc, language ar, uses 4 (the sample values say which entry is which)
+const RATE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdTESTFORMID/viewform?usp=pp_url&entry.111=5&entry.222=test&entry.333=1&entry.444=pc&entry.555=ar&entry.666=4';
+function rateFields() {
+  try {
+    const u = new window.URL(RATE_FORM), by = {}; for (const [k, v] of u.searchParams) if (k.startsWith('entry.')) by[v] = k;
+    const f = { stars: by['5'], comment: by['test'], version: by['1'], device: by['pc'], lang: by['ar'], uses: by['4'] };
+    if (!f.stars) return null;
+    return { url: u.origin + u.pathname.replace(/\/viewform$/, '/formResponse'), f };
+  } catch (e) { return null; }
+}
 const RATE_AT = 4, RATE_AGAIN = 5, RATE_AFTER_MS = 90 * 1000;
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
 let rateN = 0, uses = 0;
@@ -679,23 +690,28 @@ document.querySelectorAll('#rateStars button').forEach(b => {
 function rateLabels() { document.querySelectorAll('#rateStars button').forEach(b => b.setAttribute('aria-label', fmt('rateStar', { n: b.dataset.n }))); }
 function openRate() { closeMenus(); $('#settings').classList.remove('open'); rateLabels(); rateStars(rateN); $('#rateErr').textContent = ''; $('#rateDlg').classList.add('open'); setTimeout(() => $(`#rateStars button[tabindex="0"]`).focus(), 30); }
 function rateLater() { try { localStorage.setItem('ett.rateNext', String(uses + RATE_AGAIN)); } catch (e) { } $('#rateDlg').classList.remove('open'); }
-$('#btnRate').onclick = openRate; $('#rateX').onclick = rateLater; $('#rateLater').onclick = rateLater;
+$('#btnRate').onclick = openRate; if (!rateFields()) $('#btnRate').hidden = true; /* no form set up: no rating at all */ $('#rateX').onclick = rateLater; $('#rateLater').onclick = rateLater;
 $('#rateNever').onclick = () => { try { localStorage.setItem('ett.rate', 'never'); } catch (e) { } $('#rateDlg').classList.remove('open'); };
 $('#rateDlg').addEventListener('pointerdown', e => { if (e.target.id === 'rateDlg') rateLater(); });
-$('#rateForm').onsubmit = e => {
-  e.preventDefault();
+let rateSending = false;
+$('#rateForm').onsubmit = async e => {
+  e.preventDefault(); if (rateSending) return;
   if (!rateN) { $('#rateErr').textContent = t('ratePick'); $(`#rateStars button[tabindex="0"]`).focus(); return; }
-  const txt = $('#rateTxt').value.trim();
-  let msg = `${'★'.repeat(rateN)}${'☆'.repeat(5 - rateN)}  ${rateN}/5 — ETT-101 Simulator v${APP_VERSION}`;
-  if (txt) msg += `\n\n${txt}`;
-  msg += `\n\n(${deviceText()}, ${getLang()}, ${uses} uses)`;
-  const url = `https://wa.me/${BUG_PHONE}?text=${encodeURIComponent(msg)}`;
-  if (openLink(url)) { try { localStorage.setItem('ett.rate', 'done'); } catch (e) { } $('#rateTxt').value = ''; $('#rateDlg').classList.remove('open'); toast(t('rateThanks'), 2600); }
-  else { $('#rateErr').textContent = t('bugBlocked') + ' +20 101 987 6314'; copyText(msg); }
+  const form = rateFields(); if (!form) { $('#rateErr').textContent = t('rateFail'); return; }
+  const vals = { stars: rateN, comment: $('#rateTxt').value.trim(), version: APP_VERSION, device: deviceText(), lang: getLang(), uses };
+  const body = new URLSearchParams(); for (const k in form.f) if (form.f[k]) body.append(form.f[k], String(vals[k]));
+  const btn = $('#rateForm .send span'); rateSending = true; btn.textContent = t('rateSending'); $('#rateErr').textContent = '';
+  try {
+    // Google does not let a page read its reply ("no-cors"): a reply at all means it arrived; no connection throws
+    await Promise.race([fetch(form.url, { method: 'POST', mode: 'no-cors', body }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+    try { localStorage.setItem('ett.rate', 'done'); } catch (er) { }
+    $('#rateTxt').value = ''; $('#rateDlg').classList.remove('open'); toast(t('rateThanks'), 2600);
+  } catch (er) { $('#rateErr').textContent = t('rateFail'); }
+  rateSending = false; btn.textContent = t('rateSend');
 };
 // ask only when nothing else is open and the person is not in the middle of something
 let rateDown = false; addEventListener('pointerdown', () => rateDown = true, true); addEventListener('pointerup', () => rateDown = false, true); addEventListener('pointercancel', () => rateDown = false, true);
-function rateDue() { try { const st = localStorage.getItem('ett.rate'); if (st === 'done' || st === 'never') return false; return uses >= Math.max(RATE_AT, parseInt(localStorage.getItem('ett.rateNext'), 10) || 0); } catch (e) { return false; } }
+function rateDue() { if (!rateFields()) return false; try { const st = localStorage.getItem('ett.rate'); if (st === 'done' || st === 'never') return false; return uses >= Math.max(RATE_AT, parseInt(localStorage.getItem('ett.rateNext'), 10) || 0); } catch (e) { return false; } }
 function rateBusy() { return document.hidden || rateDown || !!document.getElementById('remember') || tourOpen() || !!document.querySelector('#modal.open, .dlgWrap.open, #settings.open, .ctx'); }
 function maybeRate() { if (!rateDue()) return; if (rateBusy()) { setTimeout(maybeRate, 10000); return; } openRate(); }
 setTimeout(maybeRate, RATE_AFTER_MS);

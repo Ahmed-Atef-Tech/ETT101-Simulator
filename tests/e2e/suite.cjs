@@ -608,7 +608,7 @@ T('AK01', 'Workspace', 'Ask about something: the chat button opens WhatsApp with
   await q.tap('#askMi'); ok((await q.evaluate(() => window.__opened.pop()) || '').includes('version%20' + v), 'works from Settings'); await q.ctxDone();
 });
 
-T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour do not count, waits while something is open, stars by keyboard, optional comment, sends on WhatsApp once; Later = 5 uses later; No thanks = never; Settings entry any time', async p => {
+T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour do not count, waits while something is open, stars by keyboard, optional comment, sends to the Google Form once (offline: says so); Later = 5 uses later; No thanks = never; Settings entry any time', async p => {
   const st = () => p.evaluate(() => ({ open: document.getElementById('rateDlg').classList.contains('open'), uses: __app.rate.uses(), rate: localStorage.getItem('ett.rate'), next: localStorage.getItem('ett.rateNext') }));
   const reopenAfter = async (uses) => { await p.evaluate(u => { localStorage.setItem('ett.uses', String(u)); localStorage.setItem('ett.usedAt', String(Date.now() - 2 * 3600e3)); }, uses); await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(200); };
   eq((await st()).uses, 1, 'first use counted'); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'not on the 1st use');
@@ -622,9 +622,19 @@ T('RT01', 'Workspace', 'Rating: not before the 4th use, reloads within the hour 
   await p.focus('#rateStars button[data-n="1"]'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
   eq(await p.evaluate(() => [...document.querySelectorAll('#rateStars button.on')].length), 3, 'arrows pick 3 stars'); ok(/improve/.test(await p.textContent('#rateTxtL')), 'low rating asks what to improve');
   await p.click('#rateStars button[data-n="5"]'); ok(/add/.test(await p.textContent('#rateTxtL')), 'high rating: anything to add');
-  await p.fill('#rateTxt', 'Very useful for the lab'); await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
-  await p.click('#rateForm .send'); s = await st(); ok(!s.open && s.rate === 'done', 'sent and closed ' + JSON.stringify(s));
-  const msg = decodeURIComponent((await p.evaluate(() => window.__opened[0])).split('text=')[1]); ok(/^★★★★★  5\/5 — ETT-101 Simulator v/.test(msg) && /Very useful for the lab/.test(msg) && /4 uses/.test(msg), 'WhatsApp message ' + msg);
+  await p.fill('#rateTxt', 'Very useful for the lab');
+  // the Google Form: no connection → says so and stays open; then it goes through
+  let posts = [], online = false;
+  await p.route('https://docs.google.com/forms/**', r => { if (!online) return r.abort(); posts.push({ url: r.request().url(), method: r.request().method(), body: r.request().postData() }); return r.fulfill({ status: 200, body: 'ok' }); });
+  await p.click('#rateForm .send'); await p.waitForFunction(() => document.getElementById('rateErr').textContent); s = await st();
+  ok(s.open && !s.rate && /internet/.test(await p.textContent('#rateErr')), 'offline: stays open with a message ' + JSON.stringify(s));
+  online = true; await p.click('#rateForm .send'); await p.waitForFunction(() => !document.getElementById('rateDlg').classList.contains('open')); s = await st();
+  ok(!s.open && s.rate === 'done', 'sent and closed ' + JSON.stringify(s)); eq(posts.length, 1, 'one answer sent');
+  ok(/\/forms\/d\/e\/[^/]+\/formResponse$/.test(posts[0].url) && posts[0].method === 'POST', 'posted to the form ' + posts[0].url);
+  const sent = Object.fromEntries(new URLSearchParams(posts[0].body));
+  eq([sent['entry.111'], sent['entry.222'], sent['entry.555'], sent['entry.666']], ['5', 'Very useful for the lab', 'en', '4'], 'answers in the right questions');
+  ok(sent['entry.333'] === require('../../package.json').version && /browser/.test(sent['entry.444']), 'version and device ' + JSON.stringify(sent));
+  ok(/sent/.test(await p.textContent('#toast')), 'thank-you note');
   await reopenAfter(10); await p.evaluate(() => __app.rate.maybe()); ok(!(await st()).open, 'never again once sent');
   // Later → 5 uses later
   await p.evaluate(() => { localStorage.removeItem('ett.rate'); localStorage.removeItem('ett.rateNext'); }); await reopenAfter(3); await p.evaluate(() => __app.rate.maybe());
@@ -1035,7 +1045,7 @@ T('MK01', 'Random', 'Monkey test: thousands of random clicks, drags, wheels, key
     if (only && !only.test(t.id)) continue;
     const t0 = Date.now(); let p, status = 'PASS', detail = '';
     try { p = await open(); await t.fn(p); if (p.errs.length) throw new Fail(p.errs.slice(0, 3).join(' | ')); }
-    catch (e) { status = 'FAIL'; detail = (e instanceof Fail ? '' : 'exception: ') + e.message.split('\n')[0]; }
+    catch (e) { status = 'FAIL'; detail = (e instanceof Fail ? '' : 'exception: ') + (process.env.FULLERR ? e.message : e.message.split('\n')[0]); }
     const note = p && p.note ? p.note : '';
     results.push({ id: t.id, area: t.area, name: t.name, status, detail, note, ms: Date.now() - t0 });
     console.log(`${status === 'PASS' ? 'PASS' : 'FAIL'}  ${t.id}  ${t.name}${detail ? '\n        → ' + detail : ''}${note ? '  [' + note + ']' : ''}  (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
