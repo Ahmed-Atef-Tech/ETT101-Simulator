@@ -296,6 +296,19 @@ T('FR01', 'Security', 'Clickjacking: inside a frame of another site the web vers
   await ctx.close();
 });
 
+T('GR01', 'Scope', 'The screen grid comes back by itself when the browser wipes the kept grid picture (graphics memory dropped after sleep or a long time open)', async p => {
+  await p.click('#vScope'); await p.waitForTimeout(600);
+  const grey = () => p.evaluate(() => { const c = __app.scope.cv, x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (r > 70 && r < 170 && Math.abs(r - g) < 6 && Math.abs(g - b) < 6) n++; } return n; });
+  const base = await grey(); ok(base > 300, 'grid on the screen: ' + base + ' grey pixels');
+  // wipe every kept grid picture the way the browser does (blank, the context itself not marked lost)
+  await p.evaluate(() => { for (const e of Object.values(__app.scope.gridCache)) { e.cv.width = e.cv.width; e.checked = -1e9; } });
+  await p.waitForTimeout(400); const back = await grey(); ok(back > base * 0.9, 'redrawn after a silent wipe: ' + back);
+  await p.evaluate(() => { for (const e of Object.values(__app.scope.gridCache)) { e.cv.width = e.cv.width; e.checked = performance.now(); e.cv.dispatchEvent(new Event('contextrestored')); } });
+  await p.waitForTimeout(400); ok((await grey()) > base * 0.9, 'redrawn after the browser says its memory came back');
+  await p.evaluate(() => { for (const e of Object.values(__app.scope.gridCache)) { e.cv.width = e.cv.width; e.checked = performance.now(); } document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(400); ok((await grey()) > base * 0.9, 'redrawn when the page is shown again');
+});
+
 T('SC01', 'Scope', 'Every front-panel key can be clicked (hit areas) without errors', async p => {
   await p.click('#vScope'); await p.waitForTimeout(150);
   const n = await app(p, () => document.querySelectorAll('.sbtn').length); eq(n, 21, 'scope keys (no HELP key on the UTD2102CEL)');
@@ -378,10 +391,10 @@ T('WS08', 'Workspace', 'Welcome guide: after the first-start notice, every step 
   let n = 0, seen = [];
   while (await app(p, () => __app.tour.open()) && n < 20) {
     const st = await app(p, () => { const c = document.querySelector('#tour .tourCard').getBoundingClientRect(); return { title: document.querySelector('#tourTitle').textContent, hole: document.querySelector('#tour .tourHole').dataset.target === '1', card: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, arrow: document.querySelector('#tour .tourLine').getAttribute('d') || '' }; });
-    ok(st.card, `card on screen at step ${n + 1}`); if (st.hole) ok(st.arrow.startsWith('M'), `arrow drawn at step ${n + 1}`); seen.push(st.hole);
+    ok(st.card, `card on screen at step ${n + 1}`); if (st.hole) ok(st.arrow.startsWith('M'), `arrow drawn at step ${n + 1}`); seen.push(st.hole); if (/Ask about something/.test(st.title)) seen.ask = st.hole;
     await p.keyboard.press('ArrowRight'); n++; await p.waitForTimeout(80);
   }
-  eq(n, 11, 'steps'); ok(seen.filter(Boolean).length >= 8, 'steps with a target'); ok(await app(p, () => localStorage.getItem('ett.tour') === '1'), 'remembered');
+  eq(n, 12, 'steps'); eq(seen.ask, true, 'the Ask step points at the Ask button'); ok(seen.filter(Boolean).length >= 8, 'steps with a target'); ok(await app(p, () => localStorage.getItem('ett.tour') === '1'), 'remembered');
   await p.reload(); await p.waitForFunction(() => window.__app); await p.waitForTimeout(800); ok(!(await app(p, () => __app.tour.open())), 'not shown again');
   await p.click('#btnSettings'); await p.click('#btnTour'); await p.waitForTimeout(200); ok(await app(p, () => __app.tour.open()), 'Settings shows it again');
   await p.keyboard.press('1'); eq(await app(p, () => __app.tour.open()), true, 'keys do not reach the app while the guide is open');

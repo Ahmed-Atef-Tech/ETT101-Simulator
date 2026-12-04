@@ -1,4 +1,4 @@
-- **Delete removes a lead:** click a lead (or a probe) to highlight it, then press Delete (or Backspace, the Mac's delete key). Ctrl+Z brings it back.
-- **Web version protected from framing:** if another site shows the simulator inside its own page, the simulator shows only a link that opens it on its real address.
-- **زر Delete يمسح السلك:** انقر على السلك (أو المجسّ) لتمييزه، ثم اضغط Delete (أو Backspace، زر المسح في ماك). ويعيده Ctrl+Z.
-- **حماية نسخة الويب من العرض داخل مواقع أخرى:** إذا عرض موقع آخر المحاكي داخل صفحته، يظهر المحاكي رابطاً فقط يفتحه من عنوانه الأصلي.
+- **Welcome guide:** a new step shows the *Ask* button (WhatsApp with your version already written), and the wiring step mentions that a highlighted lead can be removed with Delete.
+- **الدليل التعريفي:** خطوة جديدة تعرّف بزر «اسأل» (يفتح واتساب ورقم نسختك مكتوب)، وخطوة التوصيل تذكر أن السلك المحدد يُزال بزر Delete.
+- **Scope grid no longer disappears:** after the computer slept or the program stayed open a long time, the browser could wipe the kept picture of the screen grid and the grid stayed missing. The scope now notices this and draws the grid again by itself.
+- **شبكة شاشة السكوب لم تعد تختفي:** بعد سكون الكمبيوتر أو بقاء البرنامج مفتوحاً مدة طويلة كان المتصفح قد يمسح صورة الشبكة المحفوظة فتظل مختفية. أصبح السكوب يلاحظ ذلك ويعيد رسم الشبكة وحده.

@@ -89,6 +89,8 @@ export class Scope {
     const fo = el('foreignObject', { x: 92, y: 82, width: 728, height: 424 }, g);
     const cv = document.createElement('canvas'); cv.width = 800; cv.height = 480; cv.style.width = '728px'; cv.style.height = '424px'; cv.style.display = 'block';
     fo.appendChild(cv); this.cv = cv; this.cx = cv.getContext('2d', { alpha: false }); // the screen is always fully painted: an opaque canvas is cheaper to show
+    // after the screen's own drawing memory comes back, or the page is shown again, draw the kept grid afresh
+    cv.addEventListener('contextrestored', () => this.dropGridCache()); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.dropGridCache(); });
     this.pcv = document.createElement('canvas'); this.pcv.width = GW; this.pcv.height = GH; this.pcx = this.pcv.getContext('2d');
     this.k = 1; this.W = 800; this.H = 480; // the screen is drawn in 800 x 480 units (the real LCD) at k device pixels per unit
     // PrtSc + F keys
@@ -537,12 +539,27 @@ export class Scope {
     if (this.levelShow && performance.now() - this.levelShow < 1500) this.drawLevelLine(g);
     this.pane = FULL;
   }
-  // the grid is drawn once per size and reused: thousands of dots per frame are slow on phones
+  // the grid is drawn once per size and reused: thousands of dots per frame are slow on phones.
+  // The browser may wipe such a kept picture (graphics memory dropped after sleep, a long time open, or a graphics
+  // driver reset) and the grid would vanish for good, so a wiped one is noticed and drawn again.
   drawGrid(g, P = FULL) {
     const key = `${this.st.disp.grid}|${P.y}|${P.h}|${this.k}`, c = this.gridCache || (this.gridCache = {});
-    if (!c[key]) { const cv = document.createElement('canvas'); cv.width = Math.ceil((GW + 4) * this.k); cv.height = Math.ceil((P.h + 4) * this.k); const x = cv.getContext('2d'); x.setTransform(this.k, 0, 0, this.k, (2 - GX) * this.k, (2 - P.y) * this.k); this.drawGridNow(x, P); c[key] = cv; }
-    g.drawImage(c[key], GX - 2, P.y - 2, GW + 4, P.h + 4);
+    let e = c[key];
+    if (e && (e.x.isContextLost && e.x.isContextLost() || (performance.now() - e.checked > 3000 && this.gridWiped(e)))) e = null;
+    if (!e) {
+      const cv = document.createElement('canvas'); cv.width = Math.ceil((GW + 4) * this.k); cv.height = Math.ceil((P.h + 4) * this.k);
+      const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(this.k, 0, 0, this.k, (2 - GX) * this.k, (2 - P.y) * this.k); this.drawGridNow(x, P);
+      e = c[key] = { cv, x, checked: performance.now(), k: this.k };
+      const drop = () => { if (c[key] === e) delete c[key]; }; cv.addEventListener('contextlost', drop); cv.addEventListener('contextrestored', drop);
+    }
+    g.drawImage(e.cv, GX - 2, P.y - 2, GW + 4, P.h + 4);
   }
+  // the grey frame round the screen is always in the picture: if its pixel is empty, the picture was wiped
+  gridWiped(e) {
+    e.checked = performance.now();
+    try { const px = e.x.getImageData(Math.floor(1.5 * e.k), Math.floor(e.cv.height / 2), 1, 1).data; return px[3] === 0; } catch (er) { return true; }
+  }
+  dropGridCache() { this.gridCache = {}; }
   drawGridNow(g, P) {
     const s = this.st; if (s.disp.grid === 'Off') { g.strokeStyle = '#9a9a9a'; g.lineWidth = 1; g.strokeRect(GX - .5, P.y - .5, GW + 1, P.h + 1); return; }
     const py = P.h / VDIVS;
