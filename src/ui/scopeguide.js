@@ -4,7 +4,7 @@
 // settings are put back when the guide closes (src/main.js runScopeGuide).
 const A = (en, ar) => ({ en, ar });
 // parts of the scope screen, in its 800 x 480 units (src/ui/scope.js drawBars / drawMeas)
-const M = { grid: [34, 38, 600, 400], ch1: [34, 451, 126, 20], ch2: [168, 451, 126, 20], time: [302, 451, 110, 20], trig: [418, 451, 122, 20], status: [8, 6, 58, 22], hpos: [244, 6, 130, 22], meas: [36, 410, 330, 24] };
+const M = { grid: [34, 38, 600, 400], ch1: [34, 451, 126, 20], ch2: [168, 451, 126, 20], time: [302, 451, 110, 20], trig: [418, 451, 122, 20], status: [8, 6, 58, 22], hpos: [244, 6, 130, 22], meas: [36, 410, 330, 24], f4: [652, 299, 144, 82] };
 
 // runs the actions one after another, every ms, round and round; returns the function that stops it
 function loop(actions, ms) {
@@ -15,7 +15,13 @@ function loop(actions, ms) {
 export function scopeSteps(scope, probe) { // probe(ch, socket): plugs or unplugs a scope probe
   const st = () => scope.st, ch1 = () => scope.st.ch.CH1;
   const spin = (id, n, fast) => () => scope.spin(id, n, fast), tap = id => () => scope.tap(id), wait = () => { };
-  const tidy = (two = false) => { probe('CH2', two ? 'master.DIG2' : null); scope.autoset(); const s = st(); s.menu = null; s.sel = 'CH1'; s.ch.CH2.on = false; s.ch.CH2.pos = 0; s.run = true; scope.hooks.changed(); };
+  const tidy = (two = false) => { probe('CH1', 'master.SINE2'); probe('CH2', two ? 'master.DIG2' : null); const s = st(); s.disp.fmt = 'YT'; s.cur.type = 'Off'; scope.autoset(); s.menu = null; s.sel = 'CH1'; s.ch.CH2.on = false; s.ch.CH2.pos = 0; s.run = true; scope.hooks.changed(); };
+  // moves a cursor line towards a target with the MULTI PURPOSE knob, a few detents per tick; true when it is there
+  const glide = (line, target) => { const c = st().cur; c.act = line === 'a' ? 'A' : 'B'; const d = target - c[line]; if (Math.abs(d) < 0.13) { c[line] = target; scope.hooks.changed(); return true; } scope.spin('multi', Math.sign(d), 3); return false; };
+  // where the top and the bottom of the CH1 wave are, in divisions from the middle (the voltage cursors' units)
+  const peaks = () => { const f = scope.frame.CH1, vd = scope.vd('CH1'), p = ch1().pos; if (!f || !f.y || !f.y.length) return [3, -3]; let hi = -1e9, lo = 1e9; for (const v of f.y) { if (v > hi) hi = v; if (v < lo) lo = v; } return [hi / vd + p, lo / vd + p]; };
+  // a list of moves done one per tick, round and round; a move returning false is tried again next tick
+  const script = (moves, ms) => { let k = 0; const id = setInterval(() => { if (moves[k % moves.length]() !== false) k++; }, ms); return () => clearInterval(id); };
   const base = { view: 'scopeGuide', dock: '#scope', clear: '#scope' };
   return [
     { ...base, title: A('The oscilloscope, step by step', 'راسم الإشارة خطوة بخطوة'),
@@ -67,10 +73,27 @@ export function scopeSteps(scope, probe) { // probe(ch, socket): plugs or unplug
       text: A('The readings at the bottom of the screen (Pk-Pk, Freq) are measured for you. MEASURE chooses which ones to show, with F1 to F5. Use them to check what you counted on the grid.',
         'القراءات أسفل الشاشة (Pk-Pk والتردد Freq) يقيسها الجهاز لك. زر MEASURE يختار أيّها يظهر بالأزرار F1 إلى F5. استخدمها للتأكد مما حسبته من المربعات.'),
       demo: ({ still }) => { tidy(); if (still) return null; return loop([tap('MEASURE'), wait, wait, wait, tap('MEASURE'), wait], 900); } },
+    { ...base, target: '[data-key="CURSOR"]', gesture: 'press', marks: [M.f4], title: A('CURSOR: measure between two points', 'زر CURSOR: القياس بين نقطتين'),
+      text: A('Two lines you put on the wave yourself, so the scope measures exactly between them. In the CURSOR menu, F1 picks the type: Voltage gives two horizontal lines and the voltage between them (ΔV); Time gives two vertical lines, the time between them (ΔT) and 1/ΔT, which is the frequency when they are one wave apart. The MULTI PURPOSE knob (top left of the panel) moves them; F3 picks which line moves. More exact than counting squares, for example for the top and bottom of an AM envelope.',
+        'خطّان تضعهما أنت على الموجة، فيقيس الجهاز بينهما بالضبط. في قائمة CURSOR يختار الزر F1 النوع: Voltage يعطي خطين أفقيين وفرق الجهد بينهما (⁦ΔV⁩)، وTime يعطي خطين رأسيين والزمن بينهما (⁦ΔT⁩) و⁦1/ΔT⁩، وهو التردد عندما تكون المسافة بينهما موجة واحدة. يحرّكهما مقبض MULTI PURPOSE (أعلى يسار اللوحة)، ويختار الزر F3 أيّ خط يتحرك. أدق من عدّ المربعات، مثلاً لأعلى وأسفل غلاف موجة AM.'),
+      touch: { text: A('Two lines you put on the wave yourself, so the scope measures exactly between them. In the CURSOR menu, F1 picks the type: Voltage gives two horizontal lines and the voltage between them (ΔV); Time gives two vertical lines, the time between them (ΔT) and 1/ΔT, the frequency when they are one wave apart. Drag round the MULTI PURPOSE knob (top left of the panel) to move them; F3 picks which line moves.',
+        'خطّان تضعهما أنت على الموجة، فيقيس الجهاز بينهما بالضبط. في قائمة CURSOR يختار الزر F1 النوع: Voltage يعطي خطين أفقيين وفرق الجهد بينهما (⁦ΔV⁩)، وTime يعطي خطين رأسيين والزمن بينهما (⁦ΔT⁩) و⁦1/ΔT⁩، وهو التردد عندما تكون المسافة بينهما موجة واحدة. اسحب حول مقبض MULTI PURPOSE (أعلى يسار اللوحة) لتحريكهما، ويختار الزر F3 أيّ خط يتحرك.') },
+      demo: ({ still }) => { tidy(); const s = st(), c = s.cur; c.a = 1; c.b = -1;
+        if (still) { scope.tap('CURSOR'); scope.tap('F0'); const [hi, lo] = peaks(); c.a = hi; c.b = lo; scope.hooks.changed(); return null; }
+        const half = 0.5 / 2083.33 / scope.tdiv(); // one wave of the 2 kHz sine (100 kHz / 48), in divisions
+        let hi = 3, lo = -3;
+        return script([tap('CURSOR'), wait, () => { scope.tap('F0'); c.a = 1; c.b = -1; [hi, lo] = peaks(); }, wait, () => glide('a', hi), wait, () => glide('b', lo), wait, wait, wait, wait,
+          () => { scope.tap('F0'); c.a = -0.6; c.b = 0.6; }, wait, () => glide('a', -half), wait, () => glide('b', half), wait, wait, wait, wait, tap('F0'), tap('F0'), tap('CURSOR'), wait], 260); } },
     { ...base, target: '[data-key="run"]', gesture: 'press', marks: [M.status], title: A('RUN/STOP: freeze the picture', 'زر RUN/STOP: تجميد الصورة'),
       text: A('Stops the screen (Stop, in red) so you can read or draw the wave calmly; press again to run. Handy for the lab sheet and the exam.',
         'يوقف الشاشة (تظهر Stop باللون الأحمر) لتقرأ الموجة أو ترسمها بهدوء، واضغطه مرة أخرى للتشغيل. مفيد لورقة التجربة وللامتحان.'),
       demo: ({ still }) => { tidy(); if (still) return null; return loop([tap('run'), wait, wait, tap('run'), wait], 900); } },
+    { ...base, target: '[data-key="DISPLAY"]', gesture: 'press', title: A('XY mode: one channel against the other', 'وضع XY: قناة مقابل الأخرى'),
+      text: A('Normally each channel is drawn against time (YT). In XY mode (DISPLAY menu, F2 Format) CH1 moves the dot left and right and CH2 moves it up and down, so the two signals draw one shape together. Here CH1 is on the 100 kHz sine and CH2 on the 100 kHz cosine: same frequency, a quarter of a wave apart, so they draw a circle. Put the same signal on both and the shape becomes a straight diagonal line.',
+        'عادةً تُرسم كل قناة مقابل الزمن (YT). في وضع XY (قائمة DISPLAY، الزر F2 ‏Format) تحرّك CH1 النقطة يميناً ويساراً، وتحرّكها CH2 لأعلى ولأسفل، فترسم الإشارتان معاً شكلاً واحداً. هنا CH1 على إشارة الجيب 100 kHz وCH2 على جيب التمام 100 kHz: التردد نفسه وبينهما ربع موجة، فترسمان دائرة. وإذا وُضعت الإشارة نفسها على القناتين يصبح الشكل خطاً مائلاً مستقيماً.'),
+      demo: ({ still }) => { const s = st(); probe('CH1', 'master.SINE100'); probe('CH2', 'master.COS100'); s.disp.fmt = 'YT'; s.cur.type = 'Off'; scope.autoset(); s.ch.CH2.on = true; s.ch.CH2.vd = s.ch.CH1.vd; s.ch.CH2.pos = s.ch.CH1.pos = 0; s.menu = null; s.sel = 'CH1'; s.run = true; scope.hooks.changed(); // XY needs both channels on, at the same volts per square
+        if (still) { s.disp.fmt = 'XY'; scope.hooks.changed(); return null; }
+        return script([wait, wait, wait, wait, tap('DISPLAY'), wait, tap('F1'), wait, wait, wait, wait, wait, wait, () => probe('CH2', 'master.SINE100'), wait, wait, wait, wait, wait, () => probe('CH2', 'master.COS100'), wait, wait, tap('F1'), wait, tap('DISPLAY')], 500); } },
     { ...base, title: A('A quick recipe', 'خطوات سريعة'),
       text: A('1. Connect the probe and press AUTO. 2. Vertical SCALE until the wave is about 6 squares high. 3. Horizontal SCALE until you see 2 or 3 waves. 4. If it runs, bring the trigger LEVEL inside the wave. 5. Read the values, or RUN/STOP to freeze. You can open this guide again from Settings.',
         '1. صِل المجسّ واضغط AUTO. 2. أدِر SCALE الرأسي حتى يصبح ارتفاع الموجة 6 مربعات تقريباً. 3. أدِر SCALE الأفقي حتى ترى موجتين أو ثلاثاً. 4. إذا كانت الموجة تجري، أدخل خط LEVEL داخلها. 5. اقرأ القيم، أو اضغط RUN/STOP لتجميد الصورة. يمكنك فتح هذا الدليل مرة أخرى من الإعدادات.'),
