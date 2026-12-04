@@ -257,6 +257,45 @@ T('MD05', 'Modules', 'Guidance off hides info buttons and tooltips; setting pers
 
 // ================================================================== 4. scope
 const SCOPE_BTNS = ['CH1', 'CH2', 'MATH', 'MEASURE', 'ACQUIRE', 'STORAGE', 'CURSOR', 'DISPLAY', 'UTILITY', 'HMENU', 'TMENU', 'run', 'auto', 'zero', 'force', 'prtsc'];
+T('DL01', 'Undo', 'Delete or Backspace removes the highlighted lead or probe (Ctrl+Z brings it back); nothing when nothing is highlighted, while typing, or in a dialog', async p => {
+  await wire(p, 'master.SINE2', 'adder.A'); await p.waitForTimeout(600); await wire(p, 'master.SINE2', 'adder.B'); await p.waitForTimeout(600); // each lead its own undo step
+  const leads = () => app(p, () => __app.sim.leads.map(l => l.b).sort().join(','));
+  eq(await leads(), 'adder.A,adder.B', 'two leads');
+  await p.mouse.click(700, 420); await p.keyboard.press('Delete'); eq(await leads(), 'adder.A,adder.B', 'nothing highlighted: nothing removed');
+  // highlight by clicking the lead itself
+  const id = await app(p, () => __app.sim.leads.find(l => l.b === 'adder.A').id);
+  const box = await p.evaluate(id => { const g = document.querySelector(`[data-lead="${id}"], [data-id="${id}"]`); const r = g && g.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, id);
+  if (box) await p.mouse.click(box.x, box.y); if ((await app(p, () => __app.wires.sel)) !== id) await app(p, id => __app.wires.select(id), id);
+  eq(await app(p, () => __app.wires.sel), id, 'lead highlighted');
+  await p.keyboard.press('Delete'); eq(await leads(), 'adder.B', 'Delete removed the highlighted lead');
+  await p.keyboard.press('Control+z'); eq(await leads(), 'adder.A,adder.B', 'Ctrl+Z brings it back');
+  const id2 = await app(p, () => __app.sim.leads.find(l => l.b === 'adder.B').id); await app(p, id => __app.wires.select(id), id2);
+  await p.keyboard.press('Backspace'); eq(await leads(), 'adder.A', 'Backspace (the Mac delete key) too');
+  await app(p, () => { __app.sim.probes.CH1 = 'adder.OUT'; __app.wires.render(); __app.wires.select('probe:CH1'); });
+  await p.keyboard.press('Delete'); eq(await app(p, () => __app.sim.probes.CH1), null, 'a highlighted probe is removed too');
+  // not while typing, not in a dialog
+  const id3 = await app(p, () => __app.sim.leads[0].id); await app(p, id => __app.wires.select(id), id3);
+  await p.click('#btnBug'); await p.fill('#bugWhat', 'abc'); await p.keyboard.press('Backspace'); await p.keyboard.press('Delete');
+  eq(await leads(), 'adder.A', 'typing in a box removes no lead'); eq(await p.inputValue('#bugWhat'), 'ab', 'and the box works as usual');
+});
+
+T('FR01', 'Security', 'Clickjacking: inside a frame of another site the web version shows only a link to its own address; in its own site, or framed by itself, it runs normally', async p => {
+  const dir = path.resolve(__dirname, '../../dist/web'); const ctx = await browser.newContext({ viewport: { width: 1200, height: 700 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ett.notice', '1'); localStorage.setItem('ett.remember', '1'); localStorage.setItem('ett.tour', '1'); } catch (e) { } });
+  await ctx.route('https://ett.test/**', r => { const f = new (require('url').URL)(r.request().url()).pathname; if (f === '/same.html') return r.fulfill({ contentType: 'text/html', body: '<iframe id="f" src="/index.html" style="width:1100px;height:650px"></iframe>' }); const fp = path.join(dir, f); return fs.existsSync(fp) ? r.fulfill({ path: fp }) : r.fulfill({ status: 404 }); });
+  await ctx.route('https://evil.test/**', r => r.fulfill({ contentType: 'text/html', body: '<h1>Free prizes</h1><iframe id="f" src="https://ett.test/index.html#s=jabc" style="width:1100px;height:650px;opacity:.01"></iframe>' }));
+  const q = await ctx.newPage();
+  await q.goto('https://evil.test/'); const f = await (await q.waitForSelector('#f')).contentFrame(); await f.waitForSelector('#framed', { timeout: 15000 });
+  const r = await f.evaluate(() => ({ shown: getComputedStyle(document.getElementById('framed')).display, rail: getComputedStyle(document.getElementById('rail')).display, href: document.querySelector('#framed a').href, target: document.querySelector('#framed a').target, rel: document.querySelector('#framed a').rel }));
+  ok(r.shown === 'flex' && r.rail === 'none', 'another site: only the notice ' + JSON.stringify(r));
+  eq([r.href, r.target, r.rel], ['https://ett.test/index.html', '_blank', 'noopener noreferrer'], 'link to the real address, without the shared-link part');
+  await q.goto('https://ett.test/same.html'); const g = await (await q.waitForSelector('#f')).contentFrame(); await g.waitForFunction(() => window.__app);
+  ok(await g.evaluate(() => !document.getElementById('framed') && getComputedStyle(document.getElementById('rail')).display !== 'none'), 'framed by its own site: runs normally');
+  await q.goto('https://ett.test/index.html'); await q.waitForFunction(() => window.__app);
+  ok(await q.evaluate(() => !document.getElementById('framed') && !document.documentElement.classList.contains('framed')), 'on its own: runs normally');
+  await ctx.close();
+});
+
 T('SC01', 'Scope', 'Every front-panel key can be clicked (hit areas) without errors', async p => {
   await p.click('#vScope'); await p.waitForTimeout(150);
   const n = await app(p, () => document.querySelectorAll('.sbtn').length); eq(n, 21, 'scope keys (no HELP key on the UTD2102CEL)');

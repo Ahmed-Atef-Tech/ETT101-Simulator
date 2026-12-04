@@ -1,5 +1,7 @@
 import { keepOwnColours } from './ui/nodark.js';
+import { refuseFraming } from './ui/frame.js';
 keepOwnColours(); // before anything is drawn
+refuseFraming(); // inside another site's page: only a link to the real address
 import { Sim } from './engine/sim.js';
 import { FS } from './engine/dsp.js';
 import { SOCKETS } from './engine/modules.js';
@@ -813,6 +815,12 @@ window.addEventListener('keydown', e => {
   const typing = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
   // keys by their place on the keyboard (e.code), so they also work with the Arabic layout (Z gives «ئ» there)
   const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1) : String(e.key).toLowerCase();
+  // Delete (or Backspace, the Mac's delete key) removes the highlighted lead or probe; Ctrl+Z brings it back
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && wires.sel && !document.querySelector('.dlgWrap.open, #modal.open')) {
+    e.preventDefault(); const id = wires.sel; wires.select(null);
+    if (id.startsWith('probe:')) wires.setProbe(id.slice(6), null); else wires.removeLead(id);
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && (key === 'z' || key === 'y')) { e.preventDefault(); if (key === 'y' || e.shiftKey) redo(); else undo(); return; }
   if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#rateDlg').classList.contains('open')) rateLater(); if (wires.sel) wires.select(null); }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) return;

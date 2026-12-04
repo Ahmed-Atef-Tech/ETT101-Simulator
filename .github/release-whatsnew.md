@@ -1,6 +1,4 @@
-- **Security update.** The desktop program now runs on Electron 45 (Chromium security fixes up to date) and is locked down: its page is sandboxed, cannot leave the program's own page, cannot read other files on the computer, open other windows or use the camera, and links leave it only as `https://`. Electron fuses stop it from being used to run other code.
-- Shared links and setup files are checked more strictly: a malformed or hostile link can no longer stop the scope or freeze the page, and nothing half-loads.
-- The Mac version now needs macOS 12 (Monterey) or newer.
-- **تحديث أمني.** يعمل برنامج الكمبيوتر الآن على Electron 45 (بآخر إصلاحات Chromium الأمنية) وأصبح محمياً أكثر: صفحته معزولة، ولا تستطيع مغادرة صفحة البرنامج، ولا قراءة ملفات أخرى على الكمبيوتر، ولا فتح نوافذ أخرى أو استخدام الكاميرا، ولا تخرج منه إلا روابط `https://`. كما أُغلقت إمكانية استخدامه لتشغيل أكواد أخرى.
-- تُفحص الروابط المشتركة وملفات التوصيلات بدقة أكبر: لم يعد رابط تالف أو خبيث يستطيع إيقاف السكوب أو تجميد الصفحة، ولا يُحمَّل أي شيء نصف تحميل.
-- نسخة ماك تحتاج الآن macOS 12 (Monterey) أو أحدث.
+- **Delete removes a lead:** click a lead (or a probe) to highlight it, then press Delete (or Backspace, the Mac's delete key). Ctrl+Z brings it back.
+- **Web version protected from framing:** if another site shows the simulator inside its own page, the simulator shows only a link that opens it on its real address.
+- **زر Delete يمسح السلك:** انقر على السلك (أو المجسّ) لتمييزه، ثم اضغط Delete (أو Backspace، زر المسح في ماك). ويعيده Ctrl+Z.
+- **حماية نسخة الويب من العرض داخل مواقع أخرى:** إذا عرض موقع آخر المحاكي داخل صفحته، يظهر المحاكي رابطاً فقط يفتحه من عنوانه الأصلي.

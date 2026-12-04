@@ -393,6 +393,10 @@ html[lang="ar"] .rintro, html[lang="ar"] .lnote { line-height: 1.85; }
 @media (max-width: 760px) { .rbody { grid-template-columns: 1fr; } .rtoc { display: none; } .lrow { grid-template-columns: 1fr auto; } .lpart, .lgo { display: none; } }
 @media (max-width: 1150px) { .leads .lbl, .brand .sub { display: none; } }
 
+/* shown instead of the program when another site puts it in a frame (src/ui/frame.js) */
+html.framed body > :not(#framed) { display: none !important; }
+#framed { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: #1d2229; color: #f1f3f4; font: 16px/1.6 'Plex Arabic', 'Barlow SC', system-ui, sans-serif; text-align: center; }
+#framed .fbox { max-width: 520px; } #framed p { margin: 0 0 8px; } #framed a { color: #8fd3ff; word-break: break-all; font-weight: 600; }
 /* ---------- check for updates, rating ---------- */
 .dlg.small2 { width: min(440px, calc(100vw - 32px)); }
 .updMsg { font-size: 15.5px; line-height: 1.6; margin: 10px 0 4px; min-height: 1.6em; }

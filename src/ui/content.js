@@ -98,7 +98,7 @@ export const HELP = {
   en: {
     app: `<h3>Using the simulator</h3><ul>
 <li><b>Patch a lead:</b> drag from one socket to another. Several leads can share a socket, just like the stackable leads.</li>
-<li><b>Remove a lead:</b> double-click it. Right-click a lead to change its colour. <b>Right-click a socket</b> to connect it to CH1, CH2 or EXT TRIG, or to start a lead and click the other socket.</li>
+<li><b>Remove a lead:</b> double-click it, or click it once and press <b>Delete</b>. Right-click a lead to change its colour. <b>Right-click a socket</b> to connect it to CH1, CH2 or EXT TRIG, or to start a lead and click the other socket.</li>
 <li><b>Knobs:</b> drag around the knob, sideways or up and down, or use the mouse wheel. Hold Shift for fine steps.</li>
 <li><b>View:</b> Kit, Both and Scope fit that part to the screen. Ctrl + wheel zooms at the cursor; drag the empty bench to move around. Keys 1, 2, 3 switch views.</li>
 <li><b>Headphones:</b> click the headphone socket on the BUFFER. Sound comes out of the computer speakers.</li>
@@ -136,7 +136,7 @@ export const HELP = {
   ar: {
     app: `<h3>طريقة الاستخدام</h3><ul>
 <li><b>توصيل سلك:</b> اسحب من مقبس إلى مقبس آخر. يمكن توصيل أكثر من سلك بالمقبس نفسه، كما في الأسلاك الحقيقية.</li>
-<li><b>إزالة سلك:</b> انقر عليه مرتين. وانقر بالزر الأيمن لتغيير لونه. و<b>انقر بالزر الأيمن على مقبس</b> لتوصيله بـ CH1 أو CH2 أو EXT TRIG، أو لبدء سلك ثم النقر على المقبس الآخر.</li>
+<li><b>إزالة سلك:</b> انقر عليه مرتين، أو انقر عليه مرة واحدة واضغط <b>Delete</b>. وانقر بالزر الأيمن لتغيير لونه. و<b>انقر بالزر الأيمن على مقبس</b> لتوصيله بـ CH1 أو CH2 أو EXT TRIG، أو لبدء سلك ثم النقر على المقبس الآخر.</li>
 <li><b>المقابض:</b> أدِر حول المقبض، أو اسحب يميناً ويساراً أو لأعلى ولأسفل، أو استخدم عجلة الفأرة. اضغط Shift للحركة الدقيقة.</li>
 <li><b>العرض:</b> الأزرار Kit و Both و Scope تُكبّر الجزء المطلوب على الشاشة. Ctrl مع عجلة الفأرة للتكبير عند المؤشر، واسحب في المساحة الفارغة للتحرّك. المفاتيح 1 و 2 و 3 تبدّل طريقة العرض.</li>
 <li><b>السماعة:</b> انقر على مقبس السماعة في BUFFER، ويخرج الصوت من سماعات الحاسوب.</li>
