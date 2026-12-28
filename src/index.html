@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="only light">
 <meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; font-src data:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://api.github.com https://docs.google.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; font-src data:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://api.github.com https://raw.githubusercontent.com https://docs.google.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Telecoms-Trainer 101 Simulator (unofficial)</title>
 <style data-ett>
 /* our own colours, also with a dark-mode browser extension or forced dark mode (see src/ui/nodark.js) */
@@ -418,6 +418,14 @@ html.framed body > :not(#framed) { display: none !important; }
 .updMsg.busy::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px; border: 2px solid #9aa3a7; border-top-color: var(--ink); border-radius: 50%; animation: updSpin .8s linear infinite; }
 @keyframes updSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .updMsg.busy::before { animation: none; } }
+/* a message from the developer, read from news.json in the repo (src/main.js checkNews) */
+.news .newsTag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #6b5310; background: #fff4cc; border: 1px solid #ecd27a; border-radius: 999px; padding: 3px 10px 3px 8px; margin: 2px 0 8px; }
+.newsMsg a { color: #0f6b3c; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; } .newsMsg a:hover { color: #0a4f2c; } .newsMsg a:focus-visible { outline: 2px solid var(--probe); outline-offset: 2px; border-radius: 2px; }
+.newsMsg { font-size: 15.5px; line-height: 1.7; margin: 8px 0 4px; white-space: pre-line; overflow-wrap: anywhere; max-height: min(50vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+/* the buttons always stay on screen: the card is as tall as the screen allows and only the words scroll */
+#newsDlg .news { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); overflow: hidden; } #newsDlg .news > * { flex: none; } #newsDlg .newsTag { align-self: flex-start; }
+#newsDlg .newsMsg { flex: 0 1 auto; min-height: 3.4em; max-height: none; padding-inline-end: 4px; }
+@media (max-height: 500px) { #newsDlg .news { padding: 10px 18px 12px; } #newsDlg .newsTag { margin: 0 0 4px; } #newsDlg .sheetHead h2 { font-size: 18px; } #newsDlg .newsMsg { font-size: 14.5px; line-height: 1.6; margin: 6px 0 2px; } #newsDlg .mfoot { margin-top: 6px; padding-top: 8px; } }
 .fnote { font-size: 13.5px; line-height: 1.5; color: #4a5458; margin: 4px 0 0; } .fnote:empty { display: none; }
 .dlg .mfoot { gap: 8px; flex-wrap: wrap; }
 .stars { display: flex; gap: 4px; justify-content: center; margin: 12px 0 0; }
@@ -535,6 +543,7 @@ html[lang="ar"] #tour .tourCard p { line-height: 1.85; }
   <button class="mi" id="btnShare" data-t="shareSetup"></button>
   <button class="mi" id="btnOpenLink" data-t="openLink"></button>
   <button class="mi danger" id="btnClear" data-t="clearLeads"></button>
+  <button class="mi danger" id="btnReset" data-t="resetAll"></button>
   <div class="sep"></div>
   <button class="mi" id="bugMi" data-t="bug"></button>
   <button class="mi" id="askMi" data-t="ask"></button>
@@ -564,6 +573,12 @@ html[lang="ar"] #tour .tourCard p { line-height: 1.85; }
   <div class="sheetHead"><h2 id="updTitle" data-t="updCheck"></h2><button class="x" type="button" id="updX" aria-label="Close">✕</button></div>
   <p id="updMsg" class="updMsg" aria-live="polite"></p><p id="updNote" class="fnote"></p>
   <div class="mfoot"><button type="button" class="video" id="updClose" data-t="close"></button><button type="button" class="send" id="updGo" hidden></button></div>
+</div></div>
+<div id="newsDlg" class="dlgWrap" role="dialog" aria-modal="true" aria-labelledby="newsTitle"><div class="sheet dlg small2 news">
+  <div class="newsTag"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span data-t="newsFrom"></span></div>
+  <div class="sheetHead"><h2 id="newsTitle"></h2><button class="x" type="button" id="newsX" aria-label="Close">✕</button></div>
+  <p id="newsMsg" class="newsMsg"></p><p id="newsDate" class="fnote"></p>
+  <div class="mfoot"><button type="button" class="video" id="newsOk" data-t="newsOk"></button><button type="button" class="send" id="newsGo" hidden></button></div>
 </div></div>
 <div id="rateDlg" class="dlgWrap" role="dialog" aria-modal="true" aria-labelledby="rateTitle"><form class="sheet dlg small2" id="rateForm">
   <div class="sheetHead"><h2 id="rateTitle" data-t="rateTitle"></h2><button class="x" type="button" id="rateX" aria-label="Close">✕</button></div>

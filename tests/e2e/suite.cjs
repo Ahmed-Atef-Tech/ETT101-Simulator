@@ -205,6 +205,41 @@ T('LD12', 'Leads', 'Remove all leads: Cancel keeps them, OK removes leads and pr
   p.dialogAnswer = false; await p.click('#btnSettings'); await p.click('#btnClear'); eq((await leads(p)).length, 1, 'cancel removed');
   p.dialogAnswer = true; await p.click('#btnSettings'); await p.click('#btnClear'); eq([(await leads(p)).length, await app(p, () => __app.sim.probes.CH1)], [0, null], 'clear');
 });
+T('LD14', 'Leads', 'Reset everything: Cancel keeps all; OK clears leads, probes, every knob and the scope settings; Ctrl+Z brings back the kit', async p => {
+  const fresh = await app(p, () => JSON.stringify({ m: __app.snapshot().mods, sc: { vd: __app.scope.st.ch.CH1.vd, td: __app.scope.st.td, menu: __app.scope.st.menu } }));
+  await wire(p, 'master.SINE2', 'adder.A'); await drag(p, await center(p, '[data-bnc="CH1"]'), await sock(p, 'adder.OUT'));
+  await app(p, () => { __app.sim.mods.vdc.set('VDC', 0.9); __app.scope.st.ch.CH1.vd = 3; __app.scope.st.td = 6; __app.restore(__app.snapshot()); });
+  p.dialogAnswer = false; await p.click('#btnSettings'); await p.click('#btnReset'); eq([(await leads(p)).length, await app(p, () => __app.sim.mods.vdc.p.VDC)], [1, 0.9], 'cancel changed something');
+  p.dialogAnswer = true; await p.click('#btnSettings'); await p.click('#btnReset'); await p.waitForTimeout(200);
+  eq([(await leads(p)).length, await app(p, () => __app.sim.probes.CH1)], [0, null], 'leads or probe left');
+  eq(await app(p, () => JSON.stringify({ m: __app.snapshot().mods, sc: { vd: __app.scope.st.ch.CH1.vd, td: __app.scope.st.td, menu: __app.scope.st.menu } })), fresh, 'not back to start values');
+  await p.waitForTimeout(500); await p.keyboard.press('Control+z'); await p.waitForTimeout(500);
+  eq([(await leads(p)).length, await app(p, () => __app.sim.mods.vdc.p.VDC)], [1, 0.9], 'undo did not bring the kit back');
+});
+T('NW01', 'Messages', 'Developer message: shown once as plain text, safe link only, out-of-date or bad files ignored', async p => {
+  const r = await app(p, () => { const of = __app.news.of; return [
+    !!of({ id: 'a', text: { ar: 'س', en: 'x' } }), !of({ text: { en: 'x' } }), !of({ id: 'a' }), !of(null), !of('x'),
+    !of({ id: 'a', text: { en: 'x' }, until: '2020-01-01' }), !!of({ id: 'a', text: { en: 'x' }, until: '2999-01-01' }),
+    !of({ id: 'a', text: { en: 'x' }, upTo: '0.0.1' }), !!of({ id: 'a', text: { en: 'x' }, upTo: '999.0.0' }), !of({ id: 'a', text: { en: 'x' }, from: '999.0.0' }), !!of({ id: 'a', text: { en: 'x' }, from: '0.0.1' }),
+    of({ id: 'a', text: { en: 'x' }, link: { url: 'javascript:alert(1)' } }).link === null, of({ id: 'a', text: { en: 'x' }, link: { url: 'http://e.com' } }).link === null,
+    of({ id: 'a', text: { en: 'x' }, link: { url: 'https://e.com/a', en: 'Go' } }).link.label === 'Go', of({ id: 'a', text: { ar: 'عربي فقط' } }).text === 'عربي فقط',
+    !of({ id: 'a', text: { en: 'x'.repeat(3000) } })]; });
+  eq(r.filter(v => v !== true).length, 0, 'checks: ' + JSON.stringify(r));
+  await app(p, () => __app.news.show({ id: 'nw01', title: { en: 'Hello' }, text: { en: '<img src=x onerror=window.__bad=1>Line 1\nLine 2' }, link: { url: 'https://example.com/', en: 'Open' } }));
+  await p.waitForTimeout(400);
+  eq(await app(p, () => [document.querySelector('#newsDlg').classList.contains('open'), document.querySelector('#newsTitle').textContent, document.querySelectorAll('#newsMsg *').length, !!window.__bad, !document.querySelector('#newsGo').hidden]), [true, 'Hello', 0, false, true], 'dialog');
+  await p.click('#newsOk'); eq(await app(p, () => [document.querySelector('#newsDlg').classList.contains('open'), JSON.parse(localStorage.getItem('ett.newsSeen'))]), [false, ['nw01']], 'closed and remembered');
+  // several messages: one after another, in order; seen ones are skipped
+  eq(await app(p, () => __app.news.queue({ messages: [{ id: 'nw01', text: { en: 'old' } }, { id: 'q1', text: { en: 'first' } }, { id: 'q2', text: { en: 'second' } }] })), 1, 'queue');
+  await p.waitForTimeout(300); eq(await app(p, () => document.querySelector('#newsMsg').textContent), 'first', 'first message');
+  await p.click('#newsOk'); await p.waitForTimeout(2200); eq(await app(p, () => [document.querySelector('#newsDlg').classList.contains('open'), document.querySelector('#newsMsg').textContent]), [true, 'second'], 'second message after the first');
+  await p.click('#newsOk'); await p.waitForTimeout(300);
+  eq(await app(p, () => { const d = document.createElement('p'); __app.news.rich(d, 'See [the sheet](https://example.com/s?a=1) and https://example.org/x. Not [bad](javascript:alert(1)) nor http://plain.com'); return [[...d.querySelectorAll('a')].map(a => a.textContent + '=' + a.getAttribute('href')), d.textContent]; }),
+    [['the sheet=https://example.com/s?a=1', 'https://example.org/x=https://example.org/x'], 'See the sheet and https://example.org/x. Not [bad](javascript:alert(1)) nor http://plain.com'], 'links in the text');
+  await app(p, () => __app.news.show({ id: 'nw02', text: { en: 'Please [rate the program](app:rate).' } })); await p.waitForTimeout(300);
+  await p.click('#newsMsg a'); await p.waitForTimeout(300);
+  eq(await app(p, () => [document.querySelector('#newsDlg').classList.contains('open'), document.querySelector('#rateDlg').classList.contains('open')]), [false, true], 'app:rate opens the rating window');
+});
 T('LD13', 'Leads', 'Stress: 40 leads render and simulate', async p => {
   await app(p, () => { const S = Object.keys(window.__SOCKS || {}); });
   const ids = await app(p, () => [...document.querySelectorAll('[data-socket]')].map(e => e.getAttribute('data-socket')).filter((v, i, a) => a.indexOf(v) === i));

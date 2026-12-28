@@ -479,6 +479,8 @@ $('#btnSettings').onclick = () => $('#settings').classList.toggle('open');
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); applyTexts(); });
 document.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => { audio.ensure(); audio.muted = b.dataset.snd !== '1'; applyTexts(); });
 $('#btnClear').onclick = () => { $('#settings').classList.remove('open'); if (confirm(t('confirmClear'))) wires.clearAll(); };
+/* everything as at the first opening: no leads or probes, every knob and switch at its start value, every scope setting at its default (one step back with Ctrl+Z for the kit) */
+$('#btnReset').onclick = () => { $('#settings').classList.remove('open'); if (!confirm(t('confirmReset'))) return; wires.select && wires.select(null); restore({ v: 2, leads: [], probes: {}, mods: {}, scope: JSON.parse(SCOPE_DEFAULT) }); toast(t('resetDone')); };
 $('#btnHelp').onclick = () => { $('#settings').classList.remove('open'); showModal(t('help'), HELP[getLang()][touchUI ? 'appTouch' : 'app'], links._channel); }; // phones and tablets get the touch version
 $('#btnScopeHelp').onclick = () => { $('#settings').classList.remove('open'); hooks.scopeHelp(); };
 // preliminary-version notice: shown once on first start, and any time from the Beta tag or Settings
@@ -742,6 +744,79 @@ function rateBusy() { return document.hidden || rateDown || !!document.getElemen
 function maybeRate() { if (!rateDue()) return; if (rateBusy()) { setTimeout(maybeRate, 10000); return; } openRate(); }
 setTimeout(maybeRate, RATE_AFTER_MS);
 
+// ---------- a message from the developer, without a new version ----------
+// news.json in the repo (main branch) holds the messages; every copy of the program (web and desktop) reads it a
+// few seconds after opening and shows it once (ett.newsSeen keeps its id). Change "id" to send a new message.
+//   { "id": "2027-01-05", "title": { "ar": "…", "en": "…" }, "text": { "ar": "…", "en": "…" },
+//     "link": { "url": "https://…", "ar": "…", "en": "…" }, "until": "2027-01-20", "from": "0.53.0", "upTo": "0.53.0" }
+// title, link, until (last day it is shown), from and upTo (only copies from / up to this version see it) may be left out.
+// The text is shown as plain text, never as HTML; a link must be https. Offline, or with a broken file, nothing happens.
+const NEWS_URL = 'https://raw.githubusercontent.com/Ahmed-Atef-Tech/ETT101-Simulator/main/news.json';
+const nstr = (v, max) => typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : '';
+function newsOf(j) {
+  if (!j || typeof j !== 'object') return null;
+  const id = nstr(j.id, 80), L = getLang(), pick = (o, max) => o && typeof o === 'object' ? (nstr(o[L], max) || nstr(o[L === 'ar' ? 'en' : 'ar'], max)) : nstr(o, max);
+  const text = pick(j.text, 2000); if (!id || !text) return null;
+  if (j.until) { const d = Date.parse(String(j.until) + 'T23:59:59'); if (Number.isFinite(d) && Date.now() > d) return null; }
+  if (j.upTo && typeof j.upTo === 'string' && verNewer(APP_VERSION, j.upTo)) return null;
+  if (j.from && typeof j.from === 'string' && verNewer(j.from, APP_VERSION)) return null; // only copies from this version on (a message about a new feature)
+  let link = null; const l = j.link;
+  if (l && typeof l === 'object' && typeof l.url === 'string') { const u = safeHttps(l.url.trim()); if (u) link = { url: u, label: pick({ ar: l.ar, en: l.en }, 40) || (u === 'app:rate' ? t('rateTitle') : u === 'app:settings' ? t('settings') : t('newsOpen')) }; }
+  return { id, title: pick(j.title, 120) || t('newsTitle'), text, link, date: nstr(j.date, 40) };
+}
+// links inside the text: [words](https://…) shows the words as a link, and a bare https://… address becomes a link too.
+// Everything is built as text nodes and <a> elements, never parsed as HTML; only https addresses without a user name.
+const APP_LINKS = ['app:rate', 'app:settings']; // links to the program's own windows: app:rate opens the rating window, app:settings the settings menu
+const safeHttps = u => { if (APP_LINKS.includes(u)) return u; try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.password && u.length <= 600 ? x.href : ''; } catch (e) { return ''; } };
+function richText(el, text) {
+  el.textContent = '';
+  const re = /\[([^\]\n]{1,100})\]\((https:\/\/[^\s()]{1,600}|app:rate|app:settings)\)|https:\/\/[^\s<>()\[\]]{1,600}/g; let at = 0, m;
+  while ((m = re.exec(text))) {
+    let url = m[2] || m[0], label = m[1] || null, tail = '';
+    if (!label) { const t2 = url.match(/[.,،؛:;!?'"»]+$/); if (t2) { tail = t2[0]; url = url.slice(0, -tail.length); } } // a full stop after an address is not part of it
+    const href = safeHttps(url); if (!href) continue;
+    el.append(text.slice(at, m.index));
+    const a = document.createElement('a'); a.href = href.startsWith('app:') ? '#' : href; a.textContent = label || url; a.dir = label ? 'auto' : 'ltr'; a.rel = 'noopener noreferrer';
+    a.onclick = e => { e.preventDefault(); followNews(href); }; el.append(a, tail); at = m.index + m[0].length;
+  }
+  el.append(text.slice(at));
+}
+let newsNow = null;
+function showNews(n) {
+  newsNow = n; $('#newsTitle').textContent = n.title; richText($('#newsMsg'), n.text); $('#newsDate').textContent = n.date || '';
+  const go = $('#newsGo'); go.hidden = !n.link; if (n.link) go.textContent = n.link.label;
+  closeMenus(); $('#settings').classList.remove('open'); $('#newsDlg').classList.add('open'); setTimeout(() => $('#newsOk').focus({ preventScroll: true }), 40);
+}
+// the ids already shown (ett.newsSeen: a list; older copies kept a single id)
+function newsSeen() { try { const v = localStorage.getItem('ett.newsSeen'); if (!v) return []; if (v[0] !== '[') return [v]; const a = JSON.parse(v); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; } }
+function markSeen(id) { try { const a = newsSeen().filter(x => x !== id); a.push(id); localStorage.setItem('ett.newsSeen', JSON.stringify(a.slice(-60))); } catch (e) { } }
+let newsQueue = [];
+function closeNews() { $('#newsDlg').classList.remove('open'); if (newsNow) markSeen(newsNow.id); newsNow = null; setTimeout(nextNews, 1500); }
+$('#newsOk').onclick = closeNews; $('#newsX').onclick = closeNews;
+function followNews(url) { closeNews(); if (url === 'app:rate') openRate(); else if (url === 'app:settings') setTimeout(() => { if (!$('#settings').classList.contains('open')) $('#btnSettings').click(); }, 60); else openLink(url); }
+$('#newsGo').onclick = () => { const n = newsNow; if (n && n.link) followNews(n.link.url); else closeNews(); };
+// one message at a time, in the file's order; the next waits until nothing else is open (a rating window opened from a message, say)
+function nextNews() {
+  if (newsNow || !newsQueue.length) return;
+  if (rateBusy() || guideBusy) { setTimeout(nextNews, 4000); return; }
+  showNews(newsQueue.shift());
+}
+const rated = () => { try { return localStorage.getItem('ett.rate') === 'done'; } catch (e) { return false; } };
+async function checkNews() {
+  let j = null;
+  try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 8000);
+    const r = await fetch(NEWS_URL + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store', signal: c.signal }); clearTimeout(tm);
+    if (!r.ok) return; const txt = await r.text(); if (txt.length > 40000) return; j = JSON.parse(txt); } catch (e) { return; }
+  queueNews(j);
+}
+// news.json holds one message, or several under "messages" (shown one after another)
+function queueNews(j) {
+  const list = j && Array.isArray(j.messages) ? j.messages.slice(0, 10) : [j], seen = newsSeen();
+  newsQueue = list.map(newsOf).filter(n => n && !seen.includes(n.id) && !(n.link && n.link.url === 'app:rate' && rated()));
+  nextNews(); return newsQueue.length;
+}
+if (!navigator.webdriver) setTimeout(checkNews, 6000); // the tests show messages through __app.news
+
 // ---------- share the setup as a link ----------
 // The link carries the wiring, the knobs and the scope settings (only what differs from a fresh kit), compressed, after
 // the '#' so it never reaches a server. Anyone who opens it gets the same setup, on any device.
@@ -830,7 +905,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && (key === 'z' || key === 'y')) { e.preventDefault(); if (key === 'y' || e.shiftKey) redo(); else undo(); return; }
-  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#sgOffer').classList.contains('open')) closeSgOffer(true); if ($('#rateDlg').classList.contains('open')) rateLater(); if (wires.sel) wires.select(null); }
+  if (e.key === 'Escape') { closeModal(); closeMenus(); $('#settings').classList.remove('open'); library.close(); closeBug(); if ($('#updDlg').classList.contains('open')) closeUpd(); if ($('#sgOffer').classList.contains('open')) closeSgOffer(true); if ($('#rateDlg').classList.contains('open')) rateLater(); if ($('#newsDlg').classList.contains('open')) closeNews(); if (wires.sel) wires.select(null); }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
   if (key === '1') setView('kit'); if (key === '2') setView('both'); if (key === '3') { setView('scope'); offerScopeGuide(); }
   if (key === 'f') toggleFull();
@@ -911,4 +986,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__sim = sim; window.__perf = () => loadAvg; window.__fps = () => ({ fps: 1000 / msAvg, scopeEvery });
-window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour, scope: runScopeGuide, offer: offerScopeGuide }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };
+window.__app = { sim, wires, scope, panel, restore, snapshot, setView, signalKind: s => signalKind(sim, s), undo, redo, shareCode, setups: SETUPS, histLen: () => [hist.length, fut.length], tour: { start: runTour, open: tourOpen, end: endTour, scope: runScopeGuide, offer: offerScopeGuide }, rate: { maybe: maybeRate, uses: () => uses, open: openRate }, news: { rich: richText, of: newsOf, show: j => { const n = newsOf(j); if (n) showNews(n); return n; }, check: checkNews, queue: j => queueNews(j), url: NEWS_URL }, checkUpdates, sheets: ALL_SHEETS, sections: SECTIONS, setLang: l => { setLang(l); applyTexts(); } };

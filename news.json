@@ -1,0 +1,39 @@
+{
+  "_help": "Messages for everyone who opens the program (web and desktop), without a new version. They show one after another, in this order, each once per person, a few minutes after GitHub has the file. To send a new message, add one with a new id. text is required; title, link (a button under the text), date, until (last day it is shown, YYYY-MM-DD), from and upTo (only versions from / up to this one see it) may be left out. A link can go inside the text as [words](https://...) or as a bare https://... address. The address app:rate opens the program's own rating window (a message whose button is app:rate is skipped for people who already rated), app:settings its settings menu.",
+  "messages": [
+    {
+      "id": "2026-12-28-survey",
+      "title": {
+        "ar": "ساعدنا نحسّن البرنامج",
+        "en": "Help us improve the program"
+      },
+      "text": {
+        "ar": "لو بتستخدم البرنامج في المذاكرة، رأيك هيفرق معانا جداً.\nالاستبيان مش هياخد منك أكتر من دقيقة: [اضغط هنا وقيّم البرنامج](app:rate)، واكتب فيه لو فيه حاجة عايزها تتضاف أو تتصلح.",
+        "en": "If you use the program to study, your opinion matters a lot to us.\nThe survey takes less than a minute: [click here to rate the program](app:rate), and write in it anything you would like added or fixed."
+      },
+      "link": {
+        "url": "app:rate",
+        "ar": "قيّم البرنامج",
+        "en": "Rate the program"
+      },
+      "date": "28/12/2026",
+      "until": "2027-02-28",
+      "from": "0.53.0"
+    },
+    {
+      "id": "2026-12-28-reset",
+      "title": {
+        "ar": "جديد: زرار «إعادة ضبط كل شيء»",
+        "en": "New: a “Reset everything” button"
+      },
+      "text": {
+        "ar": "من النسخة دي تقدر ترجّع البرنامج كله لحالته الأولى بضغطة واحدة: الأسلاك والمجسّات بتتشال، والمقابض (زي Variable DC) وإعدادات راسم الإشارة بترجع لقيمها الأولى.\nهتلاقيه في [الإعدادات](app:settings) تحت «إزالة كل الأسلاك»، ولو غيرت رأيك Ctrl+Z بيرجّع الأسلاك والمقابض.\nوكمان رسايل زي دي هتوصلك من جوه البرنامج من غير تحديث.",
+        "en": "You can now put the whole program back to how it starts in one click: every lead and probe is removed, and the knobs (such as Variable DC) and the oscilloscope settings go back to their start values.\nYou will find it in [Settings](app:settings), under “Remove all leads”; Ctrl+Z brings back the leads and the knobs if you change your mind.\nMessages like this one now reach you inside the program, with no update."
+      },
+      "date": "28/12/2026",
+      "until": "2027-02-28",
+      "from": "0.53.0",
+      "upTo": ""
+    }
+  ]
+}
